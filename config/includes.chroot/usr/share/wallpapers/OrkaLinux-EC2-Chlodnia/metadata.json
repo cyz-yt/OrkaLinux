@@ -6,7 +6,8 @@
             }
         ],
         "Id": "OrkaLinux-EC2-Chlodnia",
-        "Name": "Północna Chłodnia Kominowa EC-2"
+        "Name": "EC-2 north cooling tower",
+        "Name[pl]": "Północna Chłodnia Kominowa EC-2"
     },
     "KPackageStructure": "Wallpaper/Images"
 }

@@ -45,10 +45,15 @@ if [ "$L" = uk ] && command -v setfont >/dev/null; then
 fi
 
 T_back="OrkaLinux Recovery  -  by _inc0gnit0"
-T_menu="What do you want to do? Your files in the home folder are not touched unless you pick something that says so."
+T_menu="What do you want to do? Your files stay, unless an option says otherwise."
 T_restore="Restore the system from a restore point"
 T_packages="Repair software (unfinished updates, broken packages)"
 T_boot="Repair startup (bootloader and initramfs)"
+T_kernel="Repair the Linux kernel (install it again)"
+T_apps="Reinstall OrkaLinux apps (Hello, Center, Appearance, Backup, looks)"
+T_apps_q="Download and install the OrkaLinux apps, login screens, boot screens and wallpapers again? Needs internet. Your files and settings stay."
+T_kernel_gone="Your system's kernel has drifted away. It happens, no worries - there is a fix for it: pick \"Repair the Linux kernel\" below."
+T_kernel_q="Install the Linux kernel again? Missing files come back from the Recovery copy, and with internet the kernel package is installed again too. Your files stay."
 T_space="Free up disk space"
 T_desktop="Reset desktop settings for a user"
 T_nvidia="Remove the NVIDIA driver (black screen after installing it)"
@@ -81,10 +86,15 @@ T_working="Working on it, the details are shown below."
 
 case "$L" in
 pl)
-T_menu="Co chcesz zrobić? Twoje pliki w katalogu domowym zostają nietknięte, chyba że wybierzesz coś, co mówi inaczej."
+T_menu="Co chcesz zrobić? Twoje pliki zostają, chyba że opcja mówi inaczej."
 T_restore="Przywróć system z punktu przywracania"
 T_packages="Napraw programy (przerwane aktualizacje, zepsute paczki)"
 T_boot="Napraw uruchamianie (bootloader i initramfs)"
+T_kernel="Napraw jądro Linuksa (zainstaluj ponownie)"
+T_apps="Zainstaluj ponownie programy OrkaLinux (Hello, Centrum, Wygląd, Kopia, motywy)"
+T_apps_q="Pobrać i zainstalować ponownie programy OrkaLinux, ekrany logowania i startu oraz tapety? Potrzebny internet. Twoje pliki i ustawienia zostają."
+T_kernel_gone="Jądro twojego systemu odpłynęło. Tak bywa, spokojnie - jest na to naprawa: wybierz niżej \"Napraw jądro Linuksa\"."
+T_kernel_q="Zainstalować jądro Linuksa ponownie? Brakujące pliki wrócą z kopii Recovery, a z internetem paczka jądra zainstaluje się jeszcze raz. Twoje pliki zostają."
 T_space="Zwolnij miejsce na dysku"
 T_desktop="Przywróć domyślne ustawienia pulpitu użytkownika"
 T_nvidia="Usuń sterownik NVIDIA (czarny ekran po instalacji)"
@@ -116,10 +126,15 @@ T_space_after="Wolne miejsce teraz:"
 T_working="Pracuję, szczegóły są niżej."
 ;;
 de)
-T_menu="Was möchtest du tun? Deine Dateien im Home-Ordner bleiben unberührt, außer du wählst etwas, das es ausdrücklich sagt."
+T_menu="Was möchtest du tun? Deine Dateien bleiben, außer eine Option sagt etwas anderes."
 T_restore="System aus einem Wiederherstellungspunkt wiederherstellen"
 T_packages="Software reparieren (abgebrochene Updates, kaputte Pakete)"
 T_boot="Start reparieren (Bootloader und initramfs)"
+T_kernel="Linux-Kernel reparieren (neu installieren)"
+T_apps="OrkaLinux-Programme neu installieren (Hello, Center, Aussehen, Backup, Designs)"
+T_apps_q="OrkaLinux-Programme, Anmelde- und Startbildschirme und Hintergründe neu herunterladen und installieren? Braucht Internet. Deine Dateien und Einstellungen bleiben."
+T_kernel_gone="Der Kernel deines Systems ist abgetrieben. Das kommt vor, keine Sorge - es gibt eine Reparatur: Wähle unten \"Linux-Kernel reparieren\"."
+T_kernel_q="Den Linux-Kernel neu installieren? Fehlende Dateien kommen aus der Recovery-Kopie zurück, mit Internet wird auch das Kernel-Paket neu installiert. Deine Dateien bleiben."
 T_space="Speicherplatz freigeben"
 T_desktop="Desktop-Einstellungen eines Benutzers zurücksetzen"
 T_nvidia="NVIDIA-Treiber entfernen (schwarzer Bildschirm nach der Installation)"
@@ -151,10 +166,15 @@ T_space_after="Freier Speicher jetzt:"
 T_working="Läuft, Details stehen unten."
 ;;
 fr)
-T_menu="Que veux-tu faire ? Tes fichiers dans le dossier personnel ne sont pas touchés, sauf si tu choisis une option qui le dit."
+T_menu="Que veux-tu faire ? Tes fichiers restent, sauf si une option dit le contraire."
 T_restore="Restaurer le système depuis un point de restauration"
 T_packages="Réparer les logiciels (mises à jour interrompues, paquets cassés)"
 T_boot="Réparer le démarrage (chargeur et initramfs)"
+T_kernel="Réparer le noyau Linux (le réinstaller)"
+T_apps="Réinstaller les applis OrkaLinux (Hello, Centre, Apparence, Sauvegarde, thèmes)"
+T_apps_q="Télécharger et réinstaller les applis OrkaLinux, les écrans de connexion et de démarrage et les fonds d'écran ? Il faut Internet. Tes fichiers et réglages restent."
+T_kernel_gone="Le noyau de ton système est parti à la dérive. Ça arrive, pas de panique - il y a une réparation : choisis \"Réparer le noyau Linux\" plus bas."
+T_kernel_q="Réinstaller le noyau Linux ? Les fichiers manquants reviennent de la copie de Recovery, et avec Internet le paquet du noyau est aussi réinstallé. Tes fichiers restent."
 T_space="Libérer de l'espace disque"
 T_desktop="Réinitialiser les réglages du bureau d'un utilisateur"
 T_nvidia="Supprimer le pilote NVIDIA (écran noir après l'installation)"
@@ -186,10 +206,15 @@ T_space_after="Espace libre maintenant :"
 T_working="En cours, les détails sont affichés ci-dessous."
 ;;
 es)
-T_menu="¿Qué quieres hacer? Tus archivos de la carpeta personal no se tocan, salvo que elijas algo que diga lo contrario."
+T_menu="¿Qué quieres hacer? Tus archivos se quedan, salvo que una opción diga lo contrario."
 T_restore="Restaurar el sistema desde un punto de restauración"
 T_packages="Reparar programas (actualizaciones a medias, paquetes rotos)"
 T_boot="Reparar el arranque (gestor de arranque e initramfs)"
+T_kernel="Reparar el kernel de Linux (reinstalarlo)"
+T_apps="Reinstalar las aplicaciones de OrkaLinux (Hello, Centro, Apariencia, Copia, temas)"
+T_apps_q="¿Descargar y reinstalar las aplicaciones de OrkaLinux, las pantallas de inicio de sesión y de arranque y los fondos? Hace falta internet. Tus archivos y ajustes se quedan."
+T_kernel_gone="El kernel de tu sistema se ha ido a la deriva. Pasa, tranquilo - tiene arreglo: elige \"Reparar el kernel de Linux\" abajo."
+T_kernel_q="¿Reinstalar el kernel de Linux? Los archivos que faltan vuelven de la copia de Recovery y, con internet, el paquete del kernel también se reinstala. Tus archivos se quedan."
 T_space="Liberar espacio en el disco"
 T_desktop="Restablecer el escritorio de un usuario"
 T_nvidia="Quitar el controlador NVIDIA (pantalla negra tras instalarlo)"
@@ -221,10 +246,15 @@ T_space_after="Espacio libre ahora:"
 T_working="Trabajando, los detalles se muestran abajo."
 ;;
 it)
-T_menu="Cosa vuoi fare? I tuoi file nella cartella home non vengono toccati, a meno che tu non scelga qualcosa che dice il contrario."
+T_menu="Cosa vuoi fare? I tuoi file restano, a meno che un'opzione non dica il contrario."
 T_restore="Ripristina il sistema da un punto di ripristino"
 T_packages="Ripara i programmi (aggiornamenti interrotti, pacchetti rotti)"
 T_boot="Ripara l'avvio (bootloader e initramfs)"
+T_kernel="Ripara il kernel Linux (reinstallalo)"
+T_apps="Reinstalla le app di OrkaLinux (Hello, Centro, Aspetto, Backup, temi)"
+T_apps_q="Scaricare e reinstallare le app di OrkaLinux, le schermate di accesso e di avvio e gli sfondi? Serve internet. I tuoi file e le impostazioni restano."
+T_kernel_gone="Il kernel del tuo sistema è andato alla deriva. Succede, tranquillo - c'è una soluzione: scegli \"Ripara il kernel Linux\" qui sotto."
+T_kernel_q="Reinstallare il kernel Linux? I file mancanti tornano dalla copia di Recovery e, con internet, anche il pacchetto del kernel viene reinstallato. I tuoi file restano."
 T_space="Libera spazio sul disco"
 T_desktop="Ripristina il desktop di un utente"
 T_nvidia="Rimuovi il driver NVIDIA (schermo nero dopo l'installazione)"
@@ -256,10 +286,15 @@ T_space_after="Spazio libero ora:"
 T_working="Al lavoro, i dettagli sono qui sotto."
 ;;
 pt)
-T_menu="O que você quer fazer? Seus arquivos na pasta pessoal não são tocados, a menos que você escolha algo que diga o contrário."
+T_menu="O que você quer fazer? Seus arquivos ficam, a menos que uma opção diga o contrário."
 T_restore="Restaurar o sistema a partir de um ponto de restauração"
 T_packages="Reparar programas (atualizações interrompidas, pacotes quebrados)"
 T_boot="Reparar a inicialização (bootloader e initramfs)"
+T_kernel="Reparar o kernel do Linux (reinstalar)"
+T_apps="Reinstalar os apps do OrkaLinux (Hello, Central, Aparência, Backup, temas)"
+T_apps_q="Baixar e reinstalar os apps do OrkaLinux, as telas de login e de inicialização e os papéis de parede? Precisa de internet. Seus arquivos e configurações ficam."
+T_kernel_gone="O kernel do seu sistema foi levado pela correnteza. Acontece, relaxa - tem conserto: escolha \"Reparar o kernel do Linux\" abaixo."
+T_kernel_q="Reinstalar o kernel do Linux? Os arquivos que faltam voltam da cópia do Recovery e, com internet, o pacote do kernel também é reinstalado. Seus arquivos ficam."
 T_space="Liberar espaço no disco"
 T_desktop="Restaurar a área de trabalho de um usuário"
 T_nvidia="Remover o driver NVIDIA (tela preta depois de instalar)"
@@ -291,10 +326,15 @@ T_space_after="Espaço livre agora:"
 T_working="Trabalhando, os detalhes aparecem abaixo."
 ;;
 uk)
-T_menu="Що ви хочете зробити? Ваші файли в домашній теці не чіпаються, якщо не виберете те, що каже інакше."
+T_menu="Що ви хочете зробити? Ваші файли залишаться, якщо опція не каже інакше."
 T_restore="Відновити систему з точки відновлення"
 T_packages="Полагодити програми (перервані оновлення, зламані пакунки)"
 T_boot="Полагодити запуск (завантажувач і initramfs)"
+T_kernel="Полагодити ядро Linux (встановити знову)"
+T_apps="Перевстановити програми OrkaLinux (Hello, Центр, Вигляд, Резервна копія, теми)"
+T_apps_q="Завантажити й перевстановити програми OrkaLinux, екрани входу та запуску і шпалери? Потрібен інтернет. Ваші файли й налаштування залишаться."
+T_kernel_gone="Ядро вашої системи віднесло течією. Таке буває, не хвилюйтеся - це можна виправити: виберіть нижче \"Полагодити ядро Linux\"."
+T_kernel_q="Встановити ядро Linux знову? Відсутні файли повернуться з копії Recovery, а з інтернетом пакет ядра теж встановиться заново. Ваші файли залишаться."
 T_space="Звільнити місце на диску"
 T_desktop="Скинути налаштування стільниці користувача"
 T_nvidia="Видалити драйвер NVIDIA (чорний екран після встановлення)"
@@ -453,18 +493,131 @@ do_packages() {
 	console_end $rc
 }
 
-do_boot() {
-	console_begin "$T_boot"
-	local rc=0
-	mount -a 2>/dev/null
-	run update-initramfs -u -k all || rc=1
-	if [ -d /boot/efi/loader ] && command -v bootctl >/dev/null; then
-		run bootctl update --graceful || rc=1
+restore_kernels() {
+	local d v rc=0 copy=""
+	[ -s /boot/orkalinux-recovery/version ] && copy="$(cat /boot/orkalinux-recovery/version)"
+	for d in /usr/lib/modules/*/; do
+		v="$(basename "$d")"
+		[ -e "$d/modules.dep" ] || [ -d "$d/kernel" ] || continue
+		if [ ! -e "/boot/vmlinuz-$v" ]; then
+			if [ "$v" = "$copy" ] && [ -s /boot/orkalinux-recovery/vmlinuz ]; then
+				run cp /boot/orkalinux-recovery/vmlinuz "/boot/vmlinuz-$v" || rc=1
+			else
+				network
+				run apt-get install --reinstall -y "linux-image-$v" || rc=1
+			fi
+		fi
+		if [ -e "/boot/vmlinuz-$v" ] && [ ! -e "/boot/initrd.img-$v" ]; then
+			run update-initramfs -c -k "$v" || rc=1
+		fi
+	done
+	if ! ls /boot/vmlinuz-* >/dev/null 2>&1; then
+		network
+		run apt-get install --reinstall -y linux-image-amd64 || rc=1
+	fi
+	return $rc
+}
+
+kernel_gone() {
+	! ls /boot/vmlinuz-* >/dev/null 2>&1 && return 0
+	[ -e "/boot/vmlinuz-$(uname -r)" ] && [ -e "/boot/initrd.img-$(uname -r)" ] && return 1
+	[ "$(cat /boot/orkalinux-recovery/version 2>/dev/null)" = "$(uname -r)" ]
+}
+
+ESP=/boot/efi
+ensure_esp() {
+	local dev
+	[ -d /sys/firmware/efi ] || return 0
+	mountpoint -q "$ESP" && return 0
+	modprobe vfat 2>/dev/null
+	mount "$ESP" 2>/dev/null && return 0
+	dev="$(lsblk -prno NAME,PARTTYPE 2>/dev/null | awk 'tolower($2) == "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" { print $1; exit }')"
+	[ -n "$dev" ] || return 1
+	mkdir -p "$ESP"
+	run mount "$dev" "$ESP"
+}
+
+is_sdboot() {
+	[ -d /sys/firmware/efi ] && command -v bootctl >/dev/null || return 1
+	[ -d "$ESP/loader/entries" ] || [ -f "$ESP/loader/loader.conf" ] || [ ! -d /boot/grub ]
+}
+
+fix_cmdline() {
+	local f=/etc/kernel/cmdline root opts sub
+	if [ ! -s "$f" ]; then
+		root="$(awk '$1 !~ /^#/ && $2 == "/" { print $1; exit }' /etc/fstab)"
+		opts="$(awk '$1 !~ /^#/ && $2 == "/" { print $4; exit }' /etc/fstab)"
+		[ -n "$root" ] || return 1
+		sub="$(echo "$opts" | tr ',' '\n' | grep '^subvol=' || true)"
+		mkdir -p /etc/kernel
+		echo "root=$root ro quiet splash${sub:+ rootflags=$sub}" > "$f"
+	fi
+	sed -i -E 's/ ?systemd\.unit=[^ ]*//g' "$f"
+	echo "/etc/kernel/cmdline: $(cat "$f")" | tee -a "$LOG"
+}
+
+update_bootloader() {
+	local rc=0 k v
+	if is_sdboot; then
+		fix_cmdline || rc=1
 		for k in /boot/vmlinuz-*; do
 			[ -e "$k" ] || continue
 			v="${k#/boot/vmlinuz-}"
 			run kernel-install add "$v" "$k" "/boot/initrd.img-$v" || rc=1
 		done
+	else
+		run update-grub || rc=1
+	fi
+	return $rc
+}
+
+sdboot_env() {
+	is_sdboot || return 0
+	export SYSTEMD_ESP_PATH="$ESP" SYSTEMD_RELAX_ESP_CHECKS=1
+}
+
+do_kernel() {
+	ask "$T_kernel_q" || return
+	console_begin "$T_kernel"
+	local rc=0 pkgs
+	mount -a 2>/dev/null
+	ensure_esp || rc=1
+	sdboot_env
+	restore_kernels || rc=1
+	pkgs="$(dpkg-query -W -f='${Package} ${Status}\n' 'linux-image-[0-9]*' 2>/dev/null | awk '$NF == "installed" { print $1 }')"
+	if [ -n "$pkgs" ] && network; then
+		run apt-get install --reinstall -y $pkgs || rc=1
+	fi
+	run update-initramfs -u -k all || rc=1
+	update_bootloader || rc=1
+	[ -x /usr/sbin/orkalinux-recovery-kernel ] && run /usr/sbin/orkalinux-recovery-kernel
+	console_end $rc
+}
+
+do_apps() {
+	ask "$T_apps_q" || return
+	console_begin "$T_apps"
+	local rc=0
+	if network; then
+		run apt-get update || rc=1
+		run apt-get install --reinstall -y orkalinux-base orkalinux-wallpapers || rc=1
+	else
+		rc=1
+	fi
+	console_end $rc
+}
+
+do_boot() {
+	console_begin "$T_boot"
+	local rc=0
+	mount -a 2>/dev/null
+	ensure_esp || rc=1
+	sdboot_env
+	restore_kernels || rc=1
+	run update-initramfs -u -k all || rc=1
+	if is_sdboot; then
+		run bootctl update --graceful || rc=1
+		update_bootloader || rc=1
 	elif [ -d /sys/firmware/efi ]; then
 		run grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=debian \
 			--force-extra-removable --recheck || rc=1
@@ -476,6 +629,7 @@ do_boot() {
 		fi
 		run update-grub || rc=1
 	fi
+	[ -x /usr/sbin/orkalinux-recovery-kernel ] && run /usr/sbin/orkalinux-recovery-kernel
 	console_end $rc
 }
 
@@ -542,7 +696,30 @@ do_shell() {
 	bash -l
 }
 
-clear
+show_banner() {
+	local name
+	name="$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-OrkaLinux}")"
+	clear
+	printf '\n\033[1;94m'
+	cat <<'ART'
+     ____       __         __    _
+    / __ \_____/ /______ _/ /   (_)___  __  ___  __
+   / / / / ___/ //_/ __ `/ /   / / __ \/ / / / |/_/
+  / /_/ / /  / ,< / /_/ / /___/ / / / / /_/ />  <
+  \____/_/  /_/|_|\__,_/_____/_/_/ /_/\__,_/_/|_|
+
+       ____
+      / __ \___  _________ _   _____  _______  __
+     / /_/ / _ \/ ___/ __ \ | / / _ \/ ___/ / / /
+    / _, _/  __/ /__/ /_/ / |/ /  __/ /  / /_/ /
+   /_/ |_|\___/\___/\____/|___/\___/_/   \__, /
+                                       /____/
+ART
+	printf '\033[0m\n     %s  -  by _inc0gnit0\n' "$name"
+	sleep 2
+}
+
+show_banner
 
 PENDING=/var/lib/orkalinux/restore-pending
 if [ -s "$PENDING" ]; then
@@ -557,6 +734,7 @@ while true; do
 	items=(
 		restore "$T_restore"
 		packages "$T_packages"
+		apps "$T_apps"
 		boot "$T_boot"
 		space "$T_space"
 		desktop "$T_desktop"
@@ -571,11 +749,23 @@ while true; do
 		reboot "$T_reboot"
 		poweroff "$T_poweroff"
 	)
-	choice="$(wt --title "OrkaLinux Recovery" --notags --nocancel --menu "$T_menu" 22 78 12 "${items[@]}")" || continue
+	prompt="$T_menu"
+	default=restore
+	if kernel_gone; then
+		prompt="$(printf '%s\n\n%s' "$T_kernel_gone" "$T_menu")"
+		default=kernel
+		items=(kernel "$T_kernel" "${items[@]}")
+	else
+		items=("${items[@]:0:8}" kernel "$T_kernel" "${items[@]:8}")
+	fi
+	choice="$(wt --title "OrkaLinux Recovery" --notags --nocancel --default-item "$default" \
+		--menu "$prompt" 24 78 14 "${items[@]}")" || continue
 	case "$choice" in
 		restore) do_restore ;;
 		packages) do_packages ;;
 		boot) do_boot ;;
+		kernel) do_kernel ;;
+		apps) do_apps ;;
 		space) do_space ;;
 		desktop) do_desktop ;;
 		nvidia) do_nvidia ;;

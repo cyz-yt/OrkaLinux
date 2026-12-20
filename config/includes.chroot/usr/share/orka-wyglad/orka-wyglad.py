@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 
 sys.path.insert(0, "/usr/share/orkalinux/lib")
 import orka
@@ -44,6 +45,18 @@ TEXTS = {
         "fx_move": "See-through windows while moving", "fx_move_d": "A dragged window turns slightly transparent",
         "speed": "Animation speed", "s_off": "Off", "s_fast": "Fast", "s_normal": "Normal", "s_slow": "Slow",
         "failed": "It didn't work.", "failed_plasma": "Plasma did not answer. Is the desktop running?",
+        "txt_level": "Messages in Text mode",
+        "txt_level_d": "Quiet - only the OrkaLinux messages. Status - the [ OK ] lines from systemd. Everything - the full kernel log, handy when something breaks. Picking one also switches the boot to Text.",
+        "tl_quiet": "Quiet",
+        "tl_status": "Status",
+        "tl_all": "Everything",
+        "grub_bg": "Boot menu background",
+        "grub_bg_d": "A picture behind the GRUB menu, where you pick OrkaLinux or Recovery. It is black by default.",
+        "grub_pick": "Choose a picture...",
+        "grub_reset": "Back to black",
+        "pick_grub": "Choose a boot menu background",
+        "grub_none": "This computer starts with systemd-boot, which can't show a background. It only works with GRUB.",
+        "grub_bad": "This picture can't be opened.",
     },
     "pl": {
         "title": "Wygląd systemu OrkaLinux", "subtitle": "Pulpit po Twojemu w kilka kliknięć",
@@ -79,6 +92,18 @@ TEXTS = {
         "fx_move": "Przezroczyste okna przy przesuwaniu", "fx_move_d": "Przeciągane okno robi się lekko przezroczyste",
         "speed": "Szybkość animacji", "s_off": "Wyłączone", "s_fast": "Szybko", "s_normal": "Normalnie", "s_slow": "Wolno",
         "failed": "Nie udało się.", "failed_plasma": "Plasma nie odpowiada. Czy pulpit działa?",
+        "txt_level": "Komunikaty w trybie Tekst",
+        "txt_level_d": "Cicho - tylko napisy OrkaLinux. Status - linijki [ OK ] od systemd. Wszystko - pełny log jądra, przydaje się, gdy coś nie działa. Wybranie któregoś przełącza też start na Tekst.",
+        "tl_quiet": "Cicho",
+        "tl_status": "Status",
+        "tl_all": "Wszystko",
+        "grub_bg": "Tło menu startowego",
+        "grub_bg_d": "Obrazek za menu GRUB-a, w którym wybierasz OrkaLinux albo Recovery. Domyślnie jest czarne.",
+        "grub_pick": "Wybierz obrazek...",
+        "grub_reset": "Wróć do czarnego",
+        "pick_grub": "Wybierz tło menu startowego",
+        "grub_none": "Ten komputer startuje przez systemd-boot, który nie umie pokazać tła. Działa to tylko z GRUB-em.",
+        "grub_bad": "Nie da się otworzyć tego obrazka.",
     },
     "de": {
         "title": "OrkaLinux Appearance", "subtitle": "Dein Desktop mit ein paar Klicks",
@@ -114,6 +139,18 @@ TEXTS = {
         "fx_move": "Durchsichtige Fenster beim Verschieben", "fx_move_d": "Ein gezogenes Fenster wird leicht durchsichtig",
         "speed": "Animationstempo", "s_off": "Aus", "s_fast": "Schnell", "s_normal": "Normal", "s_slow": "Langsam",
         "failed": "Das hat nicht geklappt.", "failed_plasma": "Plasma antwortet nicht. Läuft der Desktop?",
+        "txt_level": "Meldungen im Textmodus",
+        "txt_level_d": "Ruhig - nur die OrkaLinux-Meldungen. Status - die [ OK ]-Zeilen von systemd. Alles - das ganze Kernel-Log, praktisch wenn etwas nicht klappt. Eine Auswahl schaltet den Start auch auf Text.",
+        "tl_quiet": "Ruhig",
+        "tl_status": "Status",
+        "tl_all": "Alles",
+        "grub_bg": "Hintergrund des Startmenüs",
+        "grub_bg_d": "Ein Bild hinter dem GRUB-Menü, in dem du OrkaLinux oder Recovery wählst. Standardmäßig schwarz.",
+        "grub_pick": "Bild wählen...",
+        "grub_reset": "Zurück zu Schwarz",
+        "pick_grub": "Hintergrund des Startmenüs wählen",
+        "grub_none": "Dieser Computer startet mit systemd-boot, das keinen Hintergrund anzeigen kann. Das geht nur mit GRUB.",
+        "grub_bad": "Dieses Bild lässt sich nicht öffnen.",
     },
     "fr": {
         "title": "Apparence OrkaLinux", "subtitle": "Ton bureau à ton goût en quelques clics",
@@ -149,6 +186,18 @@ TEXTS = {
         "fx_move": "Fenêtres transparentes pendant le déplacement", "fx_move_d": "Une fenêtre déplacée devient un peu transparente",
         "speed": "Vitesse des animations", "s_off": "Désactivées", "s_fast": "Rapide", "s_normal": "Normale", "s_slow": "Lente",
         "failed": "Ça n'a pas marché.", "failed_plasma": "Plasma ne répond pas. Le bureau tourne-t-il ?",
+        "txt_level": "Messages en mode Texte",
+        "txt_level_d": "Discret - seulement les messages OrkaLinux. Statut - les lignes [ OK ] de systemd. Tout - le journal complet du noyau, pratique quand quelque chose ne marche pas. En choisir un passe aussi le démarrage en Texte.",
+        "tl_quiet": "Discret",
+        "tl_status": "Statut",
+        "tl_all": "Tout",
+        "grub_bg": "Fond du menu de démarrage",
+        "grub_bg_d": "Une image derrière le menu GRUB, où tu choisis OrkaLinux ou Recovery. Noir par défaut.",
+        "grub_pick": "Choisir une image...",
+        "grub_reset": "Revenir au noir",
+        "pick_grub": "Choisir le fond du menu de démarrage",
+        "grub_none": "Cet ordinateur démarre avec systemd-boot, qui ne sait pas afficher de fond. Ça ne marche qu'avec GRUB.",
+        "grub_bad": "Impossible d'ouvrir cette image.",
     },
 }
 
@@ -468,6 +517,28 @@ def text_boot():
         except OSError:
             pass
     return False
+
+
+def current_text_level():
+    if not text_boot():
+        return None
+    for p in ("/etc/default/grub", "/etc/kernel/cmdline"):
+        try:
+            with open(p, encoding="utf-8") as f:
+                for line in f:
+                    if line.lstrip().startswith("#") or "plymouth.enable=0" not in line:
+                        continue
+                    words = line.replace('"', " ").split()
+                    if "systemd.show_status=true" in words:
+                        return "status"
+                    return "quiet" if "quiet" in words else "all"
+        except OSError:
+            pass
+    return "all"
+
+
+TEXT_LEVELS = ("quiet", "status", "all")
+GRUB_BG_SIZE = (1920, 1080)
 
 
 def current_boot_theme():
@@ -832,9 +903,102 @@ for (var i = 0; i < ds.length; i++) {
         page.pack_start(row, False, False, 0)
         self.update_dot_apply()
         page.pack_start(orka.label(self.t["dot_size_d"], "dim", wrap=True), False, False, 0)
+
+        page.pack_start(orka.label(self.t["txt_level"], "section"), False, False, 0)
+        row = Gtk.Box(spacing=8)
+        self.level_buttons = {}
+        self.level_lock = False
+        current_level = current_text_level()
+        for key in TEXT_LEVELS:
+            b = Gtk.ToggleButton(label=self.t["tl_" + key])
+            b.get_style_context().add_class("tab")
+            b.set_active(key == current_level)
+            b.set_sensitive(not orka.IS_LIVE)
+            b.connect("toggled", self.on_level_toggled, key)
+            self.level_buttons[key] = b
+            row.pack_start(b, False, False, 0)
+        page.pack_start(row, False, False, 0)
+        page.pack_start(orka.label(self.t["txt_level_d"], "dim", wrap=True), False, False, 0)
+
+        page.pack_start(orka.label(self.t["grub_bg"], "section"), False, False, 0)
+        if os.path.isdir("/boot/grub") or orka.IS_LIVE:
+            row = Gtk.Box(spacing=8)
+            pick = Gtk.Button(label=self.t["grub_pick"])
+            pick.get_style_context().add_class("primary")
+            pick.connect("clicked", lambda *_: self.pick_grub_bg())
+            reset = Gtk.Button(label=self.t["grub_reset"])
+            reset.connect("clicked", lambda *_: self.set_grub_bg("reset"))
+            for b in (pick, reset):
+                b.set_sensitive(not orka.IS_LIVE)
+                row.pack_start(b, False, False, 0)
+            page.pack_start(row, False, False, 0)
+            page.pack_start(orka.label(self.t["grub_bg_d"], "dim", wrap=True), False, False, 0)
+        else:
+            page.pack_start(orka.label(self.t["grub_none"], "dim", wrap=True), False, False, 0)
         if orka.IS_LIVE:
             page.pack_start(orka.label(self.t["live_only_installed"], "dim", wrap=True), False, False, 0)
         return page
+
+    def mark_levels(self, level):
+        self.level_lock = True
+        for key, b in self.level_buttons.items():
+            b.set_active(key == level)
+        self.level_lock = False
+
+    def refresh_boot(self):
+        self.mark_theme(self.boot_tiles, current_boot_theme())
+        self.mark_levels(current_text_level())
+        self.update_dot_apply()
+
+    def on_level_toggled(self, button, key):
+        if self.level_lock:
+            return
+        if not button.get_active() or key == current_text_level():
+            self.mark_levels(current_text_level())
+            return
+        self.mark_levels(key)
+        orka.run_in_terminal(self, ["sudo", HELPER, "boot", "text", key], self.t, self.refresh_boot)
+
+    def pick_grub_bg(self):
+        dialog = Gtk.FileChooserDialog(title=self.t["pick_grub"], transient_for=self,
+                                       action=Gtk.FileChooserAction.OPEN)
+        dialog.add_button(self.t["cancel"], Gtk.ResponseType.CANCEL)
+        dialog.add_button(self.t["apply"], Gtk.ResponseType.OK)
+        filt = Gtk.FileFilter()
+        filt.set_name(self.t["images"])
+        filt.add_mime_type("image/*")
+        dialog.add_filter(filt)
+        pictures = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)
+        if pictures:
+            dialog.set_current_folder(pictures)
+        path = dialog.get_filename() if dialog.run() == Gtk.ResponseType.OK else None
+        dialog.destroy()
+        if not path:
+            return
+        try:
+            pb = GdkPixbuf.Pixbuf.new_from_file(path)
+            pb = pb.apply_embedded_orientation() or pb
+            w, h = GRUB_BG_SIZE
+            scale = max(w / pb.get_width(), h / pb.get_height())
+            sw, sh = max(w, round(pb.get_width() * scale)), max(h, round(pb.get_height() * scale))
+            pb = pb.scale_simple(sw, sh, GdkPixbuf.InterpType.BILINEAR)
+            pb = pb.new_subpixbuf((sw - w) // 2, (sh - h) // 2, w, h)
+            fd, tmp = tempfile.mkstemp(prefix="orka-grub-", suffix=".png")
+            os.close(fd)
+            pb.savev(tmp, "png", [], [])
+        except GLib.Error:
+            self.message(self.t["failed"], self.t["grub_bad"], Gtk.MessageType.ERROR)
+            return
+        self.set_grub_bg(tmp)
+
+    def set_grub_bg(self, arg):
+        def done():
+            if arg != "reset":
+                try:
+                    os.remove(arg)
+                except OSError:
+                    pass
+        orka.run_in_terminal(self, ["sudo", HELPER, "grubbg", arg], self.t, done)
 
     def mark_dots(self, px):
         self.dot_lock = True
@@ -859,8 +1023,7 @@ for (var i = 0; i < ds.length; i++) {
         def done():
             self.dot_size = current_dot_size()
             self.mark_dots(self.dot_size)
-            self.mark_theme(self.boot_tiles, current_boot_theme())
-            self.update_dot_apply()
+            self.refresh_boot()
         orka.run_in_terminal(self, ["sudo", HELPER, "dots", key], self.t, done)
 
     def on_boot_tick(self, widget, clock):
@@ -871,9 +1034,7 @@ for (var i = 0; i < ds.length; i++) {
     def set_boot(self, name):
         if name == current_boot_theme():
             return
-        orka.run_in_terminal(self, ["sudo", HELPER, "boot", name], self.t,
-                             lambda: (self.mark_theme(self.boot_tiles, current_boot_theme()),
-                                      self.update_dot_apply()))
+        orka.run_in_terminal(self, ["sudo", HELPER, "boot", name], self.t, self.refresh_boot)
 
 
     def page_effects(self):

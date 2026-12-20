@@ -1,0 +1,18 @@
+#!/bin/sh
+set -e
+
+prefix="/usr"
+exec_prefix="/usr"
+datarootdir="/usr/share"
+. "$datarootdir/grub/grub-mkconfig_lib"
+
+bg=/boot/grub/orkalinux-background.png
+[ -s "$bg" ] || exit 0
+
+echo "Found OrkaLinux background: $bg" >&2
+prepare_grub_to_access_device "$(${grub_probe} --target=device "$bg")"
+echo "insmod png"
+echo "if background_image $(make_system_path_relative_to_its_root "$bg"); then"
+echo "  set color_normal=white/black"
+echo "  set color_highlight=black/light-gray"
+echo "fi"

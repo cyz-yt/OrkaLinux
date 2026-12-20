@@ -6,7 +6,8 @@
             }
         ],
         "Id": "OrkaLinux-EC2-Politechniki",
-        "Name": "EC-2 od Al. Politechniki"
+        "Name": "EC-2 from Politechniki Avenue",
+        "Name[pl]": "EC-2 od Al. Politechniki"
     },
     "KPackageStructure": "Wallpaper/Images"
 }

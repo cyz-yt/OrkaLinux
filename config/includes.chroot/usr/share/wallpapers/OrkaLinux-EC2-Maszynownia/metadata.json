@@ -6,7 +6,8 @@
             }
         ],
         "Id": "OrkaLinux-EC2-Maszynownia",
-        "Name": "Maszynownia EC-2"
+        "Name": "EC-2 machine hall",
+        "Name[pl]": "Maszynownia EC-2"
     },
     "KPackageStructure": "Wallpaper/Images"
 }

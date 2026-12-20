@@ -2,7 +2,8 @@
     "KPlugin": {
         "Authors": [ { "Name": "_inc0gnit0" } ],
         "Id": "Pulpit-EC2-1",
-        "Name": "Pulpit sterowniczy EC-2 (1)"
+        "Name": "EC-2 control desk (1)",
+        "Name[pl]": "Pulpit sterowniczy EC-2 (1)"
     },
     "KPackageStructure": "Wallpaper/Images"
 }

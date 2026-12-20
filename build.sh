@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
-WORK="${ORKA_WORK:-/srv/orkalinux-build}"
+WORK="${ORKA_WORK:-/srv/orkalinux-build}"   # dysk Linuksa – live-build nie działa na /mnt/c
 OUT="$SRC/out"
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -46,14 +46,18 @@ chmod 755 auto/* config/hooks/normal/*.hook.chroot \
 	config/includes.chroot/usr/bin/orka-install \
 	config/includes.chroot/usr/bin/orka-exe \
 	config/includes.chroot/etc/initramfs-tools/scripts/init-bottom/orkalinux-banner \
+	config/includes.chroot/etc/grub.d/06_orkalinux-background \
 	config/includes.chroot/etc/grub.d/11_orkalinux-recovery \
 	config/includes.chroot/usr/lib/systemd/system-shutdown/orkalinux-goodbye \
 	config/includes.chroot/etc/kernel/install.d/91-orkalinux-recovery.install \
+	config/includes.chroot/etc/kernel/postinst.d/zx-orkalinux-recovery \
+	config/includes.chroot/etc/initramfs/post-update.d/orkalinux-recovery \
 	config/includes.chroot/usr/lib/live/config/*
 { grep -rlIZ '@ORKA_' config || true; } | xargs -0 -r sed -i \
 	-e "s|@ORKA_NAME@|$ORKA_NAME|g" \
 	-e "s|@ORKA_VERSION@|$ORKA_VERSION|g" \
 	-e "s|@ORKA_VERSION_ID@|$ORKA_VERSION_ID|g" \
+	-e "s|@ORKA_BUILD@|$ORKA_BUILD|g" \
 	-e "s|@ORKA_CODENAME@|$ORKA_CODENAME|g" \
 	-e "s|@ORKA_URL@|$ORKA_URL|g" \
 	-e "s|@ORKA_DISCORD@|$ORKA_DISCORD|g"

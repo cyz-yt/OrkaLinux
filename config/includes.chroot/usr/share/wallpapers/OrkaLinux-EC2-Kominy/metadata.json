@@ -6,7 +6,8 @@
             }
         ],
         "Id": "OrkaLinux-EC2-Kominy",
-        "Name": "EC-2 od strony dawnych kominów"
+        "Name": "EC-2 from the old chimneys",
+        "Name[pl]": "EC-2 od strony dawnych kominów"
     },
     "KPackageStructure": "Wallpaper/Images"
 }

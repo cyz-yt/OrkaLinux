@@ -6,7 +6,7 @@ A Linux distribution built on **Debian 13 (Trixie)** with the **KDE Plasma 6** d
 
 **[Download the latest version](https://github.com/cyz-yt/OrkaLinux/releases/latest)** · [Website](https://cyzs-retroweb.rf.gd/orkalinux.php) · [Discord](https://discord.gg/JkC9P6ebN2) · [YouTube](https://www.youtube.com/@_inc0gnit0)
 
-Current version: **B3 "Undertow"** (beta)
+Current version: **B3.1 "Undertow"**, build 3100 (beta) - see the [changelog](CHANGELOG.md)
 
 ## What's inside
 

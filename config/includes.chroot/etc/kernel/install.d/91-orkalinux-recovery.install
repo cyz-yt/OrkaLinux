@@ -19,6 +19,7 @@ case "$COMMAND" in
 			-e '/^options /{s/ quiet//g; s/ splash//g; s/$/ systemd.unit=orkalinux-recovery.target plymouth.enable=0/}' \
 			"$src" > "$target"
 		echo "sort-key   orkalinux-recovery" >> "$target"
+		[ -x /usr/sbin/orkalinux-recovery-kernel ] && /usr/sbin/orkalinux-recovery-kernel
 		;;
 	remove)
 		[ -f "$target" ] && grep -q "/$KERNEL_VERSION/" "$target" && rm -f "$target"

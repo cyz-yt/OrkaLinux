@@ -2,7 +2,8 @@
     "KPlugin": {
         "Authors": [ { "Name": "_inc0gnit0" } ],
         "Id": "OrkaLinux-Deepwave-Clear",
-        "Name": "Deepwave OrkaLinux (B2, bez logo)"
+        "Name": "Deepwave OrkaLinux (B2, no logo)",
+        "Name[pl]": "Deepwave OrkaLinux (B2, bez logo)"
     },
     "KPackageStructure": "Wallpaper/Images"
 }

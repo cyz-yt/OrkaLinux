@@ -6,7 +6,8 @@
             }
         ],
         "Id": "OrkaLinux-EC2-Sterownia",
-        "Name": "Sterownia EC-2"
+        "Name": "EC-2 control room",
+        "Name[pl]": "Sterownia EC-2"
     },
     "KPackageStructure": "Wallpaper/Images"
 }

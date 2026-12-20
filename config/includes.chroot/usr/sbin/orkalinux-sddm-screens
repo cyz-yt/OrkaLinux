@@ -1,0 +1,16 @@
+#!/bin/sh
+state=/var/lib/sddm/state.conf
+[ -r "$state" ] || exit 0
+user="$(sed -n 's/^User=//p' "$state" | head -n 1)"
+[ -n "$user" ] || exit 0
+home="$(getent passwd "$user" | cut -d: -f6)"
+sddm_home="$(getent passwd sddm | cut -d: -f6)"
+[ -n "$home" ] && [ -n "$sddm_home" ] || exit 0
+
+tmp="$(mktemp)" || exit 0
+if runuser -u "$user" -- head -c 1048576 "$home/.config/kwinoutputconfig.json" > "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+	install -d -o sddm -g sddm "$sddm_home/.config"
+	install -m 644 -o sddm -g sddm "$tmp" "$sddm_home/.config/kwinoutputconfig.json"
+fi
+rm -f "$tmp"
+exit 0

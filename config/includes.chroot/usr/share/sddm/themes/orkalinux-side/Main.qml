@@ -14,6 +14,10 @@ Rectangle {
         var ui = Qt.locale().uiLanguages;
         return (ui && ui.length ? ui[0] : Qt.locale().name).substring(0, 2);
     }
+    readonly property var uiLocale: {
+        var ui = Qt.locale().uiLanguages;
+        return ui && ui.length ? Qt.locale(ui[0].replace("-", "_")) : Qt.locale();
+    }
     readonly property var texts: ({
         "pl": { password: "Hasło", failed: "Złe hasło, spróbuj jeszcze raz", session: "Sesja",
                 suspend: "Uśpij", reboot: "Uruchom ponownie", shutdown: "Wyłącz", caps: "Caps Lock jest włączony", checking: "Sprawdzam…" },
@@ -133,7 +137,7 @@ Rectangle {
         }
         Text {
             anchors.horizontalCenter: root.side ? undefined : parent.horizontalCenter
-            text: clock.now.toLocaleDateString(Qt.locale(), "dddd, d MMMM")
+            text: clock.now.toLocaleDateString(uiLocale, "dddd, d MMMM")
             color: "#d9dcff"
             font.pixelSize: 22 * root.s
         }

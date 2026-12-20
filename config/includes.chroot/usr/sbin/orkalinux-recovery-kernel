@@ -1,0 +1,33 @@
+#!/bin/sh
+[ -f /boot/grub/grub.cfg ] || ls /boot/efi/loader/entries/*.conf >/dev/null 2>&1 || exit 0
+DIR=/boot/orkalinux-recovery
+
+version=""
+for k in $(ls -1 /boot/vmlinuz-* 2>/dev/null | sort -V); do
+	v="${k#/boot/vmlinuz-}"
+	[ -s "/boot/initrd.img-$v" ] && version="$v"
+done
+[ -n "$version" ] || exit 0
+
+mkdir -p "$DIR"
+cp "/boot/vmlinuz-$version" "$DIR/vmlinuz.new" &&
+	cp "/boot/initrd.img-$version" "$DIR/initrd.img.new" &&
+	mv -f "$DIR/vmlinuz.new" "$DIR/vmlinuz" &&
+	mv -f "$DIR/initrd.img.new" "$DIR/initrd.img" &&
+	echo "$version" > "$DIR/version" || { rm -f "$DIR"/*.new; exit 0; }
+
+ESP=""
+for e in /boot/efi /efi /boot; do
+	[ -f "$e/loader/entries/orkalinux-recovery.conf" ] && ESP="$e" && break
+done
+if [ -n "$ESP" ]; then
+	mkdir -p "$ESP/orkalinux-recovery"
+	cp "$DIR/vmlinuz" "$ESP/orkalinux-recovery/linux.new" &&
+		cp "$DIR/initrd.img" "$ESP/orkalinux-recovery/initrd.new" &&
+		mv -f "$ESP/orkalinux-recovery/linux.new" "$ESP/orkalinux-recovery/linux" &&
+		mv -f "$ESP/orkalinux-recovery/initrd.new" "$ESP/orkalinux-recovery/initrd" &&
+		sed -i -e 's|^linux .*|linux      /orkalinux-recovery/linux|' \
+			-e 's|^initrd .*|initrd     /orkalinux-recovery/initrd|' \
+			"$ESP/loader/entries/orkalinux-recovery.conf" || rm -f "$ESP/orkalinux-recovery"/*.new
+fi
+exit 0
