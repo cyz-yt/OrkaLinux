@@ -50,7 +50,7 @@ T_restore="Restore the system from a restore point"
 T_packages="Repair software (unfinished updates, broken packages)"
 T_boot="Repair startup (bootloader and initramfs)"
 T_kernel="Repair the Linux kernel (install it again)"
-T_apps="Reinstall OrkaLinux apps (Hello, Center, Appearance, Backup, looks)"
+T_apps="Reinstall OrkaLinux apps"
 T_apps_q="Download and install the OrkaLinux apps, login screens, boot screens and wallpapers again? Needs internet. Your files and settings stay."
 T_kernel_gone="Your system's kernel has drifted away. It happens, no worries - there is a fix for it: pick \"Repair the Linux kernel\" below."
 T_kernel_q="Install the Linux kernel again? Missing files come back from the Recovery copy, and with internet the kernel package is installed again too. Your files stay."
@@ -91,7 +91,7 @@ T_restore="Przywróć system z punktu przywracania"
 T_packages="Napraw programy (przerwane aktualizacje, zepsute paczki)"
 T_boot="Napraw uruchamianie (bootloader i initramfs)"
 T_kernel="Napraw jądro Linuksa (zainstaluj ponownie)"
-T_apps="Zainstaluj ponownie programy OrkaLinux (Hello, Centrum, Wygląd, Kopia, motywy)"
+T_apps="Zainstaluj ponownie programy OrkaLinux"
 T_apps_q="Pobrać i zainstalować ponownie programy OrkaLinux, ekrany logowania i startu oraz tapety? Potrzebny internet. Twoje pliki i ustawienia zostają."
 T_kernel_gone="Jądro twojego systemu odpłynęło. Tak bywa, spokojnie - jest na to naprawa: wybierz niżej \"Napraw jądro Linuksa\"."
 T_kernel_q="Zainstalować jądro Linuksa ponownie? Brakujące pliki wrócą z kopii Recovery, a z internetem paczka jądra zainstaluje się jeszcze raz. Twoje pliki zostają."
@@ -131,7 +131,7 @@ T_restore="System aus einem Wiederherstellungspunkt wiederherstellen"
 T_packages="Software reparieren (abgebrochene Updates, kaputte Pakete)"
 T_boot="Start reparieren (Bootloader und initramfs)"
 T_kernel="Linux-Kernel reparieren (neu installieren)"
-T_apps="OrkaLinux-Programme neu installieren (Hello, Center, Aussehen, Backup, Designs)"
+T_apps="OrkaLinux-Programme neu installieren"
 T_apps_q="OrkaLinux-Programme, Anmelde- und Startbildschirme und Hintergründe neu herunterladen und installieren? Braucht Internet. Deine Dateien und Einstellungen bleiben."
 T_kernel_gone="Der Kernel deines Systems ist abgetrieben. Das kommt vor, keine Sorge - es gibt eine Reparatur: Wähle unten \"Linux-Kernel reparieren\"."
 T_kernel_q="Den Linux-Kernel neu installieren? Fehlende Dateien kommen aus der Recovery-Kopie zurück, mit Internet wird auch das Kernel-Paket neu installiert. Deine Dateien bleiben."
@@ -171,7 +171,7 @@ T_restore="Restaurer le système depuis un point de restauration"
 T_packages="Réparer les logiciels (mises à jour interrompues, paquets cassés)"
 T_boot="Réparer le démarrage (chargeur et initramfs)"
 T_kernel="Réparer le noyau Linux (le réinstaller)"
-T_apps="Réinstaller les applis OrkaLinux (Hello, Centre, Apparence, Sauvegarde, thèmes)"
+T_apps="Réinstaller les applis OrkaLinux"
 T_apps_q="Télécharger et réinstaller les applis OrkaLinux, les écrans de connexion et de démarrage et les fonds d'écran ? Il faut Internet. Tes fichiers et réglages restent."
 T_kernel_gone="Le noyau de ton système est parti à la dérive. Ça arrive, pas de panique - il y a une réparation : choisis \"Réparer le noyau Linux\" plus bas."
 T_kernel_q="Réinstaller le noyau Linux ? Les fichiers manquants reviennent de la copie de Recovery, et avec Internet le paquet du noyau est aussi réinstallé. Tes fichiers restent."
@@ -211,7 +211,7 @@ T_restore="Restaurar el sistema desde un punto de restauración"
 T_packages="Reparar programas (actualizaciones a medias, paquetes rotos)"
 T_boot="Reparar el arranque (gestor de arranque e initramfs)"
 T_kernel="Reparar el kernel de Linux (reinstalarlo)"
-T_apps="Reinstalar las aplicaciones de OrkaLinux (Hello, Centro, Apariencia, Copia, temas)"
+T_apps="Reinstalar las aplicaciones de OrkaLinux"
 T_apps_q="¿Descargar y reinstalar las aplicaciones de OrkaLinux, las pantallas de inicio de sesión y de arranque y los fondos? Hace falta internet. Tus archivos y ajustes se quedan."
 T_kernel_gone="El kernel de tu sistema se ha ido a la deriva. Pasa, tranquilo - tiene arreglo: elige \"Reparar el kernel de Linux\" abajo."
 T_kernel_q="¿Reinstalar el kernel de Linux? Los archivos que faltan vuelven de la copia de Recovery y, con internet, el paquete del kernel también se reinstala. Tus archivos se quedan."
@@ -251,7 +251,7 @@ T_restore="Ripristina il sistema da un punto di ripristino"
 T_packages="Ripara i programmi (aggiornamenti interrotti, pacchetti rotti)"
 T_boot="Ripara l'avvio (bootloader e initramfs)"
 T_kernel="Ripara il kernel Linux (reinstallalo)"
-T_apps="Reinstalla le app di OrkaLinux (Hello, Centro, Aspetto, Backup, temi)"
+T_apps="Reinstalla le app di OrkaLinux"
 T_apps_q="Scaricare e reinstallare le app di OrkaLinux, le schermate di accesso e di avvio e gli sfondi? Serve internet. I tuoi file e le impostazioni restano."
 T_kernel_gone="Il kernel del tuo sistema è andato alla deriva. Succede, tranquillo - c'è una soluzione: scegli \"Ripara il kernel Linux\" qui sotto."
 T_kernel_q="Reinstallare il kernel Linux? I file mancanti tornano dalla copia di Recovery e, con internet, anche il pacchetto del kernel viene reinstallato. I tuoi file restano."
@@ -291,7 +291,7 @@ T_restore="Restaurar o sistema a partir de um ponto de restauração"
 T_packages="Reparar programas (atualizações interrompidas, pacotes quebrados)"
 T_boot="Reparar a inicialização (bootloader e initramfs)"
 T_kernel="Reparar o kernel do Linux (reinstalar)"
-T_apps="Reinstalar os apps do OrkaLinux (Hello, Central, Aparência, Backup, temas)"
+T_apps="Reinstalar os apps do OrkaLinux"
 T_apps_q="Baixar e reinstalar os apps do OrkaLinux, as telas de login e de inicialização e os papéis de parede? Precisa de internet. Seus arquivos e configurações ficam."
 T_kernel_gone="O kernel do seu sistema foi levado pela correnteza. Acontece, relaxa - tem conserto: escolha \"Reparar o kernel do Linux\" abaixo."
 T_kernel_q="Reinstalar o kernel do Linux? Os arquivos que faltam voltam da cópia do Recovery e, com internet, o pacote do kernel também é reinstalado. Seus arquivos ficam."
@@ -331,7 +331,7 @@ T_restore="Відновити систему з точки відновленн�
 T_packages="Полагодити програми (перервані оновлення, зламані пакунки)"
 T_boot="Полагодити запуск (завантажувач і initramfs)"
 T_kernel="Полагодити ядро Linux (встановити знову)"
-T_apps="Перевстановити програми OrkaLinux (Hello, Центр, Вигляд, Резервна копія, теми)"
+T_apps="Перевстановити програми OrkaLinux"
 T_apps_q="Завантажити й перевстановити програми OrkaLinux, екрани входу та запуску і шпалери? Потрібен інтернет. Ваші файли й налаштування залишаться."
 T_kernel_gone="Ядро вашої системи віднесло течією. Таке буває, не хвилюйтеся - це можна виправити: виберіть нижче \"Полагодити ядро Linux\"."
 T_kernel_q="Встановити ядро Linux знову? Відсутні файли повернуться з копії Recovery, а з інтернетом пакет ядра теж встановиться заново. Ваші файли залишаться."
@@ -587,6 +587,14 @@ do_kernel() {
 	pkgs="$(dpkg-query -W -f='${Package} ${Status}\n' 'linux-image-[0-9]*' 2>/dev/null | awk '$NF == "installed" { print $1 }')"
 	if [ -n "$pkgs" ] && network; then
 		run apt-get install --reinstall -y $pkgs || rc=1
+		if ! dpkg-query -W -f='${Status}' linux-image-amd64 2>/dev/null | grep -q 'ok installed'; then
+			if grep -rqs 'trixie-backports' /etc/apt/sources.list /etc/apt/sources.list.d/; then
+				run apt-get install -y -t trixie-backports linux-image-amd64 || rc=1
+			else
+				run apt-get install -y linux-image-amd64 || rc=1
+			fi
+		fi
+		run apt-mark manual linux-image-amd64 $pkgs || rc=1
 	fi
 	run update-initramfs -u -k all || rc=1
 	update_bootloader || rc=1
@@ -696,30 +704,7 @@ do_shell() {
 	bash -l
 }
 
-show_banner() {
-	local name
-	name="$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-OrkaLinux}")"
-	clear
-	printf '\n\033[1;94m'
-	cat <<'ART'
-     ____       __         __    _
-    / __ \_____/ /______ _/ /   (_)___  __  ___  __
-   / / / / ___/ //_/ __ `/ /   / / __ \/ / / / |/_/
-  / /_/ / /  / ,< / /_/ / /___/ / / / / /_/ />  <
-  \____/_/  /_/|_|\__,_/_____/_/_/ /_/\__,_/_/|_|
-
-       ____
-      / __ \___  _________ _   _____  _______  __
-     / /_/ / _ \/ ___/ __ \ | / / _ \/ ___/ / / /
-    / _, _/  __/ /__/ /_/ / |/ /  __/ /  / /_/ /
-   /_/ |_|\___/\___/\____/|___/\___/_/   \__, /
-                                       /____/
-ART
-	printf '\033[0m\n     %s  -  by _inc0gnit0\n' "$name"
-	sleep 2
-}
-
-show_banner
+clear
 
 PENDING=/var/lib/orkalinux/restore-pending
 if [ -s "$PENDING" ]; then
@@ -758,8 +743,19 @@ while true; do
 	else
 		items=("${items[@]:0:8}" kernel "$T_kernel" "${items[@]:8}")
 	fi
+	w=78
+	for ((i = 1; i < ${#items[@]}; i += 2)); do
+		[ $((${#items[i]} + 12)) -gt "$w" ] && w=$((${#items[i]} + 12))
+	done
+	cols="$(tput cols 2>/dev/null || echo 80)"
+	rows="$(tput lines 2>/dev/null || echo 25)"
+	[ "$w" -gt $((cols - 4)) ] && w=$((cols - 4))
+	n=$((${#items[@]} / 2))
+	h=$((n + 9))
+	[ "$prompt" != "$T_menu" ] && h=$((h + 4))
+	[ "$h" -gt $((rows - 2)) ] && h=$((rows - 2))
 	choice="$(wt --title "OrkaLinux Recovery" --notags --nocancel --default-item "$default" \
-		--menu "$prompt" 24 78 14 "${items[@]}")" || continue
+		--menu "$prompt" "$h" "$w" "$n" "${items[@]}")" || continue
 	case "$choice" in
 		restore) do_restore ;;
 		packages) do_packages ;;

@@ -12,6 +12,14 @@ To update: OrkaLinux Center > **Update now**, or `sudo apt update && sudo apt up
 
 ---
 
+## B3.1 "Undertow" - build 3101
+
+Fixes for B3.1, through the OrkaLinux repository. Released 2026-12-20.
+
+- When the computer starts into OrkaLinux Recovery, the text boot shows a big **OrkaLinux Recovery** banner instead of the usual OrkaLinux one
+- The Recovery menu fits its window again (long option names no longer go past the frame)
+- **Repair the Linux kernel** also brings back `linux-image-amd64`. Without it apt thought the kernel was not needed anymore and `apt autoremove` would have removed it.
+
 ## B3.1 "Undertow" - build 3100
 
 Update to B3, comes through the OrkaLinux repository. Released 2026-12-20.

@@ -8,7 +8,23 @@ esac
 if grep -qw splash /proc/cmdline && ! grep -q plymouth.enable=0 /proc/cmdline; then
 	exit 0
 fi
-cat <<'EOF'
+if grep -q orkalinux-recovery.target /proc/cmdline; then
+	cat <<'EOF'
+
+   ____       __         __    _
+  / __ \_____/ /______ _/ /   (_)___  __  ___  __
+ / / / / ___/ //_/ __ `/ /   / / __ \/ / / / |/_/
+/ /_/ / /  / ,< / /_/ / /___/ / / / / /_/ />  <
+\____/_/  /_/|_|\__,_/_____/_/_/ /_/\__,_/_/|_|
+    ____
+   / __ \___  _________ _   _____  _______  __
+  / /_/ / _ \/ ___/ __ \ | / / _ \/ ___/ / / /
+ / _, _/  __/ /__/ /_/ / |/ /  __/ /  / /_/ /
+/_/ |_|\___/\___/\____/|___/\___/_/   \__, /
+                                     /____/
+EOF
+else
+	cat <<'EOF'
 
    ____       __         __    _
   / __ \_____/ /______ _/ /   (_)___  __  ___  __
@@ -17,6 +33,7 @@ cat <<'EOF'
 \____/_/  /_/|_|\__,_/_____/_/_/ /_/\__,_/_/|_|
 
 EOF
+fi
 echo "   @ORKA_NAME@ @ORKA_VERSION@ \"@ORKA_CODENAME@\"  -  by _inc0gnit0"
 echo
 sleep 2
