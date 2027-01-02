@@ -1,0 +1,43 @@
+#!/bin/sh
+state=/run/orkalinux-console
+journal=/run/systemd/journald.conf.d/orkalinux-console.conf
+
+case "$1" in
+	hide)
+		n=0
+		while [ $n -lt 60 ] && ! pgrep -x 'kwin_wayland|Xorg' >/dev/null; do
+			n=$((n + 1))
+			sleep 0.25
+		done
+		sleep 0.7
+		cut -f1 /proc/sys/kernel/printk > "$state"
+		dmesg -n 1
+		if [ "$(systemctl show -p ShowStatus --value)" = yes ]; then
+			echo status >> "$state"
+			kill -55 1
+		fi
+		if grep -q 'forward_to_console=\(1\|yes\|true\)' /proc/cmdline; then
+			mkdir -p "${journal%/*}"
+			printf '[Journal]\nTTYPath=/dev/tty12\n' > "$journal"
+			systemctl restart systemd-journald
+		fi
+		sleep 0.2
+		for t in 1 2 3; do
+			printf '\033[?25l\033[H\033[2J\033[3J' > /dev/tty$t
+		done
+		;;
+	show)
+		[ -f "$state" ] || exit 0
+		dmesg -n "$(head -n 1 "$state")"
+		grep -q status "$state" && kill -54 1
+		if [ -f "$journal" ]; then
+			rm -f "$journal"
+			systemctl --no-block restart systemd-journald
+		fi
+		for t in 1 2 3; do
+			printf '\033[?25h' > /dev/tty$t
+		done
+		rm -f "$state"
+		;;
+esac
+exit 0

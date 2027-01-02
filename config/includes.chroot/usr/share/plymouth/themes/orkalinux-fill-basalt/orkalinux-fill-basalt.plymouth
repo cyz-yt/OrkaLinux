@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=OrkaLinux Fill Basalt
+Description=OrkaLinux logo that fills up while the computer starts
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/orkalinux-fill-basalt
+ScriptFile=/usr/share/plymouth/themes/orkalinux-fill-basalt/orkalinux-fill-basalt.script

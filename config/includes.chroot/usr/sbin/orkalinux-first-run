@@ -1,0 +1,398 @@
+#!/bin/bash
+export TERM=linux PATH=/usr/sbin:/usr/bin:/sbin:/bin
+FLAG=/var/lib/orkalinux/first-run
+RESET=/var/lib/orkalinux/reset-running
+MAKING=/var/lib/orkalinux/first-run-user	# konto w trakcie zakładania
+LOCK=/run/orkalinux-first-run.lock
+BOOT=/var/lib/orkalinux/first-run-boot	# ekran startowy w trakcie zmiany
+TRIES=/var/lib/orkalinux/first-run-tries	# ile razy kreator już ruszał
+LOG=/var/log/orka-first-run.log
+[ -e "$FLAG" ] || exit 0
+LOOK_ONLY=""
+grep -q '^look' "$FLAG" && LOOK_ONLY=--look
+
+declare -A A=()
+MODE=text
+step() { [ "$MODE" = gui ] && echo "step=$1"; }
+show() { if [ "$MODE" = gui ]; then cat >> "$LOG"; else tee -a "$LOG"; fi; }
+
+luks_disk() {
+	lsblk -nspo NAME,FSTYPE "$(findmnt -no SOURCE / | sed 's/\[.*//')" 2>/dev/null \
+		| awk '$NF == "crypto_LUKS" { sub(/^[^\/]*/, "", $1); print $1; exit }'
+}
+new_disk_password() { # partycja, stare, nowe
+	local kdf=()
+	cryptsetup luksDump "$1" | grep -q 'pbkdf2\|^Version:[[:space:]]*1' && kdf=(--pbkdf pbkdf2)
+	cryptsetup -q luksChangeKey "${kdf[@]}" --key-file <(printf '%s' "$2") "$1" <(printf '%s' "$3") 2>>"$LOG"
+}
+keyboard() { # układ, odmiana
+	local options=""
+	case "$1" in *,*) options=grp:alt_shift_toggle ;; esac
+	mkdir -p /etc/X11/xorg.conf.d
+	printf 'XKBMODEL="pc105"\nXKBLAYOUT="%s"\nXKBVARIANT="%s"\nXKBOPTIONS="%s"\nBACKSPACE="guess"\n' "$1" "$2" "$options" > /etc/default/keyboard
+	printf 'Section "InputClass"\n        Identifier "system-keyboard"\n        MatchIsKeyboard "on"\n        Option "XkbLayout" "%s"\n        Option "XkbVariant" "%s"\n        Option "XkbOptions" "%s"\nEndSection\n' "$1" "$2" "$options" \
+		> /etc/X11/xorg.conf.d/00-keyboard.conf
+	setupcon -k --force --save >/dev/null 2>&1
+}
+forget_user() { # konto z poprzedniej, przerwanej próby
+	local old
+	old="$(cat "$MAKING" 2>/dev/null)"
+	if [ -n "$old" ]; then
+		getent passwd "$old" >/dev/null && userdel -rf "$old" >>"$LOG" 2>&1
+		getent group "$old" >/dev/null && groupdel "$old" >>"$LOG" 2>&1
+	fi
+	rm -f "$MAKING"
+}
+taken() { # login zajęty; konto z przerwanej próby się nie liczy, bo i tak powstaje od nowa
+	[ "$1" != "$(cat "$MAKING" 2>/dev/null)" ] && { getent passwd "$1" || getent group "$1"; } >/dev/null
+}
+language_works() { # gdy zabraknie prądu, wpis o języku może już być, a plik z językami pusty
+	local now
+	now="$(. /etc/default/locale 2>/dev/null; echo "$LANG")"
+	[ -z "$now" ] || locale -a 2>/dev/null | grep -qix "${now%%.*}.utf-\?8"
+}
+make_user() {
+	local groups=users g
+	for g in cdrom floppy sudo audio dip video plugdev netdev lpadmin scanner bluetooth; do
+		getent group "$g" >/dev/null && groups="$groups,$g"
+	done
+	echo "${A[login]}" > "$MAKING"
+	sync "$MAKING"
+	useradd -m -U -s /bin/bash -c "${A[name]:-${A[login]}}" -G "$groups" "${A[login]}" >>"$LOG" 2>&1 \
+		&& printf '%s:%s\n' "${A[login]}" "${A[pass]}" | chpasswd 2>>"$LOG"
+}
+light_look() { # jasny wygląd na koncie, zanim ktoś się pierwszy raz zaloguje
+	runuser -u "$1" -- env -i HOME="/home/$1" USER="$1" LOGNAME="$1" PATH=/usr/bin:/bin LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen \
+		timeout 60 dbus-run-session python3 -B -c '
+import sys
+sys.path.insert(0, "/usr/share/orkalinux/lib")
+import orka
+orka.output(["plasma-apply-lookandfeel", "-a", orka.LOOK_LIGHT], 40)
+orka.set_splash(orka.SPLASH_DEFAULT)
+orka.set_gtk_dark(False)' >>"$LOG" 2>&1
+}
+boot_now() { # obecny ekran startowy
+	if grep -qs 'plymouth\.enable=0' /etc/default/grub /etc/kernel/cmdline; then echo text; else plymouth-set-default-theme 2>/dev/null; fi
+}
+apply_look() { # wygląd dla konta $1: motyw pulpitu, ekran logowania i ekran ładowania
+	local splash=org.orkalinux.desktop
+	[ "${A[look]}" = light ] && [ -n "$1" ] && light_look "$1"
+	orkalinux-login-mode "$([ "${A[look]}" = light ] && echo light || echo dark)" 2>&1 | show
+	[ -n "${A[screen]}" ] && orka-wyglad-helper login "${A[screen]}" 2>&1 | show
+	[ "${A[boot]}" = orkalinux-surfacing ] && splash=org.orkalinux.surfacing
+	if [ "$splash" != org.orkalinux.desktop ] || [ -e /etc/skel/.config/ksplashrc ]; then
+		orka-wyglad-helper splash "$splash" 2>&1 | show
+	fi
+}
+apply_look_only() {
+	exec 9>"$LOCK"
+	flock 9
+	step look
+	apply_look "$(awk -F: '$3 >= 1000 && $3 < 60000 { print $1; exit }' /etc/passwd)"
+	if [ -n "${A[boot]}" ] && { [ "${A[boot]}" != "$(boot_now)" ] || [ -e "$BOOT" ]; }; then
+		step start
+		touch "$BOOT"
+		sync "$BOOT"
+		orka-wyglad-helper boot "${A[boot]}" 2>&1 | show
+	fi
+	sync
+	rm -f "$FLAG" "$TRIES" "$BOOT"
+	sync
+}
+apply_all() {
+	local loc v entry
+	exec 9>"$LOCK"
+	flock 9
+	if [ -n "${A[disk]}" ]; then
+		step disk
+		new_disk_password "${A[disk]}" "${A[disk_old]}" "${A[disk_new]}" || return 1
+	fi
+
+	step account
+	forget_user
+	if ! make_user; then
+		forget_user
+		return 1
+	fi
+	if [ "${A[auto]}" = yes ]; then
+		mkdir -p /etc/sddm.conf.d
+		printf '[Autologin]\nRelogin=false\nSession=plasma\nUser=%s\n' "${A[login]}" > /etc/sddm.conf.d/kde_settings.conf
+	fi
+
+	step language
+	case "${A[lang]}" in
+		pl) loc=pl_PL ;; de) loc=de_DE ;; fr) loc=fr_FR ;; es) loc=es_ES ;; it) loc=it_IT ;; pt) loc=pt_BR ;; uk) loc=uk_UA ;; *) loc=en_US ;;
+	esac
+	if [ "${A[lang]}" != "$(system_lang)" ]; then
+		sed -i "s/^# *\($loc.UTF-8 UTF-8\)/\1/" /etc/locale.gen
+		grep -q "^$loc.UTF-8 UTF-8" /etc/locale.gen || echo "$loc.UTF-8 UTF-8" >> /etc/locale.gen
+		locale-gen 2>&1 | show
+		echo "LANG=$loc.UTF-8" > /etc/default/locale
+		[ -L /etc/locale.conf ] || [ ! -e /etc/locale.conf ] || echo "LANG=$loc.UTF-8" > /etc/locale.conf
+		systemctl set-environment LANG="$loc.UTF-8"
+	elif ! language_works; then
+		locale-gen 2>&1 | show
+	fi
+	sync
+	keyboard "${A[kb]:-us}" "${A[variant]}"
+	if [ -n "${A[zone]}" ] && [ -f "/usr/share/zoneinfo/${A[zone]}" ]; then
+		ln -sfn "/usr/share/zoneinfo/${A[zone]}" /etc/localtime
+		echo "${A[zone]}" > /etc/timezone
+	fi
+	if [ -n "${A[host]}" ] && [ "${A[host]}" != "$(cat /etc/hostname)" ]; then
+		sed -i "s/^127\.0\.1\.1[[:space:]].*/127.0.1.1\t${A[host]}/" /etc/hosts
+		hostnamectl set-hostname "${A[host]}" 2>>"$LOG" || echo "${A[host]}" > /etc/hostname
+	fi
+
+	step look
+	apply_look "${A[login]}"
+	[ -n "${A[boot]}" ] && [ "${A[boot]}" != "$(boot_now)" ] && orka-wyglad-helper boot "${A[boot]}" later 2>&1 | show
+
+	step start
+	update-initramfs -u 2>&1 | show
+	if [ -d /boot/efi/loader/entries ] && [ ! -d /boot/grub ]; then
+		v="$(uname -r)"
+		kernel-install add "$v" "/boot/vmlinuz-$v" "/boot/initrd.img-$v" 2>&1 | show
+		entry=/boot/efi/loader/entries/orkalinux-uefi.conf
+		( BOOT_ASCII=1; . /usr/share/orkalinux/boot-texts; [ -f "$entry" ] && sed -i "s/^title .*/title      $T_uefi/" "$entry" )
+	elif command -v update-grub >/dev/null; then
+		update-grub 2>&1 | show
+	fi
+	[ -x /usr/sbin/sshd ] && ssh-keygen -A >/dev/null 2>&1
+
+	sync
+	rm -f "$FLAG" "$MAKING" "$TRIES" "$BOOT"
+	sync
+	return 0
+}
+system_lang() { sed -n 's/^LANG=//p' /etc/default/locale 2>/dev/null | tr -d '"' | tail -n 1 | cut -c1-2; }
+
+if [ "$1" = --apply ]; then
+	MODE=gui
+	export LANG=C.UTF-8
+	trap '' PIPE HUP	# okno może paść, a robota i tak ma się skończyć
+	while IFS= read -r line; do
+		case "$line" in *=*) A["${line%%=*}"]="${line#*=}" ;; esac
+	done
+	if [ -n "$LOOK_ONLY" ]; then
+		apply_look_only
+		exit 0
+	fi
+	[[ "${A[login]}" =~ ^[a-z][a-z0-9_-]{0,30}$ ]] && [ -n "${A[pass]}" ] || exit 2
+	apply_all
+	exit
+fi
+
+export NEWT_COLORS='
+root=white,blue
+roottext=white,blue
+window=white,black
+border=brightblue,black
+shadow=black,black
+title=brightcyan,black
+textbox=white,black
+button=white,blue
+actbutton=blue,white
+compactbutton=white,black
+listbox=white,black
+actlistbox=white,blue
+actsellistbox=white,blue
+sellistbox=white,black
+entry=white,blue
+disentry=gray,black
+emptyscale=,black
+fullscale=,brightblue
+'
+case "$(tty)" in /dev/tty[0-9]*)
+	printf '\033]P%s' 00b0d26 1e05561 23fcf8e 3e0a94a 43a33c4 59b5de5 63fb6d6 7d5d8f0 \
+		85a5f8a 9ff6b78 A5ff0ae Bffd166 C7b83ff Dc792ff E8fd6ff Fffffff ;;
+esac
+
+printk="$(cut -f1 /proc/sys/kernel/printk)"
+status="$(systemctl show -p ShowStatus --value 2>/dev/null)"
+journal=/run/systemd/journald.conf.d/orkalinux-console.conf
+dmesg -n 1
+[ "$status" = yes ] && kill -55 1
+if grep -q 'forward_to_console=\(1\|yes\|true\)' /proc/cmdline; then
+	mkdir -p "${journal%/*}"
+	printf '[Journal]\nTTYPath=/dev/tty12\n' > "$journal"
+	systemctl restart systemd-journald
+fi
+chvt 1 2>/dev/null
+quiet_off() {
+	[ "$status" = yes ] && kill -54 1
+	dmesg -n "$printk"
+}
+trap quiet_off EXIT
+
+. /usr/share/orkalinux/reset-texts
+use_lang() {
+	local f
+	L="$1"
+	reset_texts "$L"
+	T_ok="OK"; T_yes="Yes"; T_no="No"; T_back="Back"
+	case "$L" in
+		pl) T_yes="Tak"; T_no="Nie"; T_back="Wstecz" ;;
+		de) T_yes="Ja"; T_no="Nein"; T_back="Zurück" ;;
+		fr) T_yes="Oui"; T_no="Non"; T_back="Retour" ;;
+		es) T_yes="Sí"; T_no="No"; T_back="Atrás" ;;
+		it) T_yes="Sì"; T_no="No"; T_back="Indietro" ;;
+		pt) T_yes="Sim"; T_no="Não"; T_back="Voltar" ;;
+		uk) T_yes="Так"; T_no="Ні"; T_back="Назад" ;;
+	esac
+	if [ "$L" = uk ]; then
+		for f in CyrSlav-Terminus32x16 CyrSlav-Terminus28x14 CyrSlav-Terminus16; do setfont "$f" 2>/dev/null && break; done
+	else
+		for f in Uni2-Terminus16 Lat2-Terminus16; do setfont "$f" 2>/dev/null && break; done
+	fi
+}
+wt() {
+	whiptail --backtitle "OrkaLinux" --title "OrkaLinux" --ok-button "$T_ok" --cancel-button "$T_back" \
+		--yes-button "$T_yes" --no-button "$T_no" "$@" 3>&1 1>&2 2>&3
+}
+header() { clear; printf '\033[1;44;97m %-78s\033[0m\n\n%s\n\n' "OrkaLinux" "$1"; }
+
+export LANG=C.UTF-8
+was="$(system_lang)"
+use_lang "${was:-en}"
+
+if [ -e "$RESET" ]; then
+	header "$T_reset_work"
+	orkalinux-reset resume 2>&1 | tee -a "$LOG"
+	if [ "${PIPESTATUS[0]}" -ne 0 ]; then
+		wt --msgbox "$(printf "$T_reset_fail" "$LOG")" 11 72
+		rm -f "$RESET"
+	fi
+	header "$T_reset_work"
+	systemctl --no-block reboot
+	sleep 60
+fi
+
+gui() {
+	local dir=/run/orka-start x code i tries
+	command -v Xorg >/dev/null && [ -f /usr/share/orka-start/orka-start.py ] || return 1
+	tries="$(cat "$TRIES" 2>/dev/null)"
+	[ "${tries:-0}" -ge 3 ] 2>/dev/null && return 1
+	echo "$(( ${tries:-0} + 1 ))" > "$TRIES"
+	sync "$TRIES"
+	mkdir -p -m 700 "$dir/home" "$dir/run"
+	Xorg :9 vt1 -keeptty -novtswitch -nolisten tcp -background none >>"$LOG" 2>&1 &
+	x=$!
+	for i in $(seq 60); do
+		DISPLAY=:9 xdpyinfo >/dev/null 2>&1 && break
+		kill -0 "$x" 2>/dev/null || return 1
+		sleep 0.25
+	done
+	env HOME="$dir/home" XDG_RUNTIME_DIR="$dir/run" DISPLAY=:9 ORKA_LANG="$was" KWIN_COMPOSE=N XCURSOR_THEME=breeze_cursors \
+		XDG_CURRENT_DESKTOP=KDE dbus-run-session bash -c '
+			kwin_x11 >/dev/null 2>&1 &
+			sleep 0.7
+			python3 -B /usr/share/orka-start/orka-start.py '"$LOOK_ONLY"'
+			code=$?
+			kill %1
+			exit $code' >>"$LOG" 2>&1
+	code=$?
+	kill "$x"
+	for i in $(seq 20); do kill -0 "$x" 2>/dev/null || break; sleep 0.25; done
+	kill -9 "$x" 2>/dev/null
+	rm -rf /run/orka-start
+	if [ "$code" -ne 0 ] && ! flock -n "$LOCK" true; then
+		header "$T_first_work"
+		flock "$LOCK" true
+	fi
+	[ ! -e "$FLAG" ]
+}
+if gui; then
+	clear
+	exit 0
+fi
+if [ -n "$LOOK_ONLY" ]; then
+	rm -f "$FLAG" "$TRIES"
+	clear
+	exit 0
+fi
+chvt 1 2>/dev/null
+stty sane
+use_lang "${was:-en}"
+
+change_disk_password() {
+	local dev="$1" old new new2
+	wt --yesno "$T_luksq" 11 72 || return 0
+	while :; do
+		old="$(wt --passwordbox "$T_luks_old" 10 72)" || return 0
+		new="$(wt --passwordbox "$T_luks_new" 10 72)" || return 0
+		new2="$(wt --passwordbox "$T_pass2" 10 72)" || return 0
+		if [ -z "$new" ] || [ "$new" != "$new2" ]; then
+			wt --msgbox "$T_pass_bad" 9 66
+			continue
+		fi
+		header "$T_first_work"
+		new_disk_password "$dev" "$old" "$new" && return 0
+		wt --yesno "$T_luks_bad2" 10 70 || return 0
+	done
+}
+
+step=lang
+while :; do
+	case "$step" in
+	lang)
+		pick="$(wt --notags --nocancel --default-item "$L" --menu "Language / Język" 17 50 8 \
+			en "English" pl "Polski" de "Deutsch" fr "Français" es "Español" it "Italiano" pt "Português" uk "Українська")" || continue
+		use_lang "$pick"
+		wt --msgbox "$T_first" 12 70
+		step=keyboard
+		;;
+	keyboard)
+		case "$L" in en) k=us ;; pt) k=br ;; uk) k=us,ua ;; *) k="$L" ;; esac
+		pick="$(wt --notags --default-item "$k" --menu "$T_kb" 20 60 11 \
+			us "English (US)" gb "English (UK)" pl "Polski" de "Deutsch" ch "Schweiz" fr "Français" be "Belgique / België" \
+			es "Español" latam "Español (Latinoamérica)" it "Italiano" br "Português (Brasil)" pt "Português (Portugal)" us,ua "Українська" cz "Čeština")" \
+			|| { step=lang; continue; }
+		layout="$pick"
+		keyboard "$layout"
+		step=name
+		;;
+	name)
+		full="$(wt --inputbox "$T_name" 10 70 "$full")" || { step=keyboard; continue; }
+		full="$(printf '%s' "$full" | tr -d ':,\n\r\t')"
+		full="${full:0:60}"
+		login="$(printf '%s' "$full" | python3 -c '
+import re, sys, unicodedata
+t = sys.stdin.read().lower().translate(str.maketrans("łøđß", "lods"))
+t = unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode().split()
+print(re.sub(r"^[^a-z]+|[^a-z0-9_-]", "", t[0])[:31] if t else "")')"
+		step=login
+		;;
+	login)
+		login="$(wt --inputbox "$T_login" 10 76 "$login")" || { step=name; continue; }
+		if ! [[ "$login" =~ ^[a-z][a-z0-9_-]{0,30}$ ]] || taken "$login"; then
+			wt --msgbox "$T_login_bad" 10 70
+			continue
+		fi
+		step=pass
+		;;
+	pass)
+		pass="$(wt --passwordbox "$T_pass" 10 70)" || { step=login; continue; }
+		pass2="$(wt --passwordbox "$T_pass2" 10 70)" || continue
+		if [ -z "$pass" ] || [ "$pass" != "$pass2" ]; then
+			wt --msgbox "$T_pass_bad" 9 66
+			continue
+		fi
+		step=make
+		;;
+	make)
+		if [ -z "$asked" ]; then
+			asked=1
+			disk="$(luks_disk)"
+			[ -n "$disk" ] && change_disk_password "$disk"
+		fi
+		header "$T_first_work"
+		A=([lang]="$L" [kb]="$layout" [name]="$full" [login]="$login" [pass]="$pass")
+		apply_all && break
+		wt --msgbox "$T_first_fail" 9 66
+		step=name
+		;;
+	esac
+done
+clear
+exit 0

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Orka Game Booster
+Exec=/usr/share/orka-booster/orka-booster.py --daemon
+Icon=orka-booster
+NoDisplay=true
+X-KDE-autostart-phase=2

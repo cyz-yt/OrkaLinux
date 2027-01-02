@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+
+sh /usr/share/orkalinux/installer-setup
+
+echo "grub-efi-amd64 grub2/force_efi_extra_removable boolean true" | debconf-set-selections

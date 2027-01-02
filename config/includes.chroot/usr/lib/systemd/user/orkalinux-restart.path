@@ -1,0 +1,8 @@
+[Unit]
+Description=OrkaLinux: tell when an update needs a restart
+
+[Path]
+PathChanged=/run/reboot-required
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,9 @@
+{
+    "KPlugin": {
+        "Authors": [ { "Name": "_inc0gnit0" } ],
+        "Id": "OrkaLinux-Currents",
+        "Name": "Currents OrkaLinux",
+        "Name[pl]": "Prądy OrkaLinux"
+    },
+    "KPackageStructure": "Wallpaper/Images"
+}

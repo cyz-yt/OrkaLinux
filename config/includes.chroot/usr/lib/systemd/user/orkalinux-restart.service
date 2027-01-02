@@ -1,0 +1,13 @@
+[Unit]
+Description=OrkaLinux: tell when an update needs a restart
+After=graphical-session.target
+StartLimitIntervalSec=0
+ConditionPathExists=/run/reboot-required
+ConditionPathExists=!/run/live/medium
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/python3 /usr/share/orkalinux/restart-note.py
+
+[Install]
+WantedBy=graphical-session.target

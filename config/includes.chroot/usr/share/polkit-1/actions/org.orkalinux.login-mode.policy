@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Ekran logowania jasny albo ciemny i w kolorach motywu. Bez hasła, bo ten program umie zapisać tylko to -->
+<policyconfig>
+  <vendor>OrkaLinux</vendor>
+  <action id="org.orkalinux.login-mode">
+    <description>Login screen colours</description>
+    <description xml:lang="pl">Kolory ekranu logowania</description>
+    <description xml:lang="de">Farben des Anmeldebildschirms</description>
+    <description xml:lang="fr">Couleurs de l'écran de connexion</description>
+    <message>The login screen needs your password to change its colours</message>
+    <message xml:lang="pl">Zmiana kolorów ekranu logowania wymaga hasła</message>
+    <message xml:lang="de">Um die Farben des Anmeldebildschirms zu ändern, wird dein Passwort gebraucht</message>
+    <message xml:lang="fr">Changer les couleurs de l'écran de connexion demande ton mot de passe</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/sbin/orkalinux-login-mode</annotate>
+  </action>
+</policyconfig>

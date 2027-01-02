@@ -1,0 +1,1059 @@
+#!/bin/bash
+export TERM=linux
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+LOG=/var/log/orka-recovery.log
+HELPER=/usr/sbin/orka-kopia-helper
+NVIDIA=/usr/sbin/orkalinux-nvidia-install
+if [ -d /run/live/medium ] && [ -z "$ORKA_CHROOT" ] && [ -x /usr/sbin/orka-recovery-live ]; then
+	exec /usr/sbin/orka-recovery-live
+fi
+[ -n "$ORKA_CHROOT" ] && [ -f /run/orka-recovery/orka-kopia-helper ] && HELPER=/run/orka-recovery/orka-kopia-helper
+[ -n "$ORKA_CHROOT" ] && [ -f /run/orka-recovery/orkalinux-nvidia-install ] && NVIDIA=/run/orka-recovery/orkalinux-nvidia-install
+CONF=/etc/orkalinux/recovery.conf
+
+dmesg -n 1 2>/dev/null
+
+export NEWT_COLORS='
+root=white,blue
+roottext=white,blue
+window=white,black
+border=brightblue,black
+shadow=black,black
+title=brightcyan,black
+textbox=white,black
+button=white,blue
+actbutton=blue,white
+compactbutton=white,black
+listbox=white,black
+actlistbox=white,blue
+actsellistbox=white,blue
+sellistbox=white,black
+entry=white,blue
+disentry=gray,black
+emptyscale=,black
+fullscale=,brightblue
+'
+case "$(tty)" in /dev/tty[0-9]*)
+	printf '\033]P%s' 00b0d26 1e05561 23fcf8e 3e0a94a 43a33c4 59b5de5 63fb6d6 7d5d8f0 \
+		85a5f8a 9ff6b78 A5ff0ae Bffd166 C7b83ff Dc792ff E8fd6ff Fffffff ;;
+esac
+
+[ -f /boot/grub/grubenv ] && grub-editenv /boot/grub/grubenv unset next_entry 2>/dev/null
+
+L=en
+if [ -r /etc/default/locale ]; then
+	lang="$(sed -n 's/^LANG=//p' /etc/default/locale | tr -d '"')"
+	case "$lang" in pl*) L=pl ;; de*) L=de ;; fr*) L=fr ;; es*) L=es ;; it*) L=it ;; pt*) L=pt ;; uk*) L=uk ;; esac
+fi
+[ -n "$ORKA_LANG" ] && L="$ORKA_LANG"
+export LANG="${lang:-C.UTF-8}"
+
+if [ "$L" = uk ] && command -v setfont >/dev/null; then
+	for f in CyrSlav-Terminus32x16 CyrSlav-Terminus28x14 CyrSlav-Terminus16 Uni2-Terminus16; do
+		setfont "$f" 2>/dev/null && break
+	done
+fi
+
+[ -z "$ORKA_CHROOT" ] && command -v setupcon >/dev/null && setupcon -k --force >/dev/null 2>&1
+
+T_back="OrkaLinux Recovery  -  by _inc0gnit0"
+T_menu="What do you want to do? Your files stay, unless an option says otherwise."
+T_restore="Restore the system from a restore point"
+T_packages="Repair software (unfinished updates, broken packages)"
+T_boot="Repair startup (bootloader and initramfs)"
+T_kernel="Repair the Linux kernel (install it again)"
+T_apps="Reinstall OrkaLinux apps"
+T_apps_q="Download and install the OrkaLinux apps, login screens, boot screens and wallpapers again? Needs internet. Your files and settings stay."
+T_kernel_gone="Your system's kernel has drifted away. It happens, no worries - there is a fix for it: pick \"Repair the Linux kernel\" below."
+T_kernel_q="Install the Linux kernel again? Missing files come back from the Recovery copy, and with internet the kernel package is installed again too. Your files stay."
+T_space="Free up disk space"
+T_desktop="Reset desktop settings for a user"
+T_nvidia="Remove the NVIDIA driver (black screen after installing it)"
+T_password="Change a user's password"
+T_shell="Terminal (advanced)"
+T_continue="Start OrkaLinux normally"
+T_reboot="Restart"
+T_poweroff="Shut down"
+T_ok="OK"; T_cancel="Back"; T_yes="Yes"; T_no="No"
+T_no_points="There are no restore points. Turn them on in OrkaLinux Backup when the system works again."
+T_pick_point="Pick a restore point:"
+T_before_upd="Before updates"
+T_before="Before"
+T_restore_q="Restore the system to %s?\n\nApps, settings and drivers go back to how they were then. Files in the home folder stay. The computer restarts at the end."
+T_restoring="Restoring the system... Don't turn off the computer, this can take several minutes."
+T_elapsed="Time elapsed:"
+T_restored="Done! The computer will now restart."
+T_failed="It didn't work. Details are in /var/log/orka-recovery.log - send them to me on Discord."
+T_net="Connecting to the internet..."
+T_no_net="No internet connection. Repairs that need to download something may fail."
+T_enter="Press Enter to go back to the menu."
+T_done="Done."
+T_pick_user="Pick a user:"
+T_no_users="No users found."
+T_desktop_q="Reset the panel, colours, shortcuts and window settings for %s?\n\nThe old settings are moved to ~/.config/orka-recovery-backup, nothing is deleted. Files stay."
+T_desktop_done="Done. Old settings are in %s."
+T_nvidia_q="Remove the NVIDIA driver? The system goes back to the open driver (nouveau). You can install NVIDIA again from OrkaLinux Center."
+T_shell_hint="Type exit to go back to the Recovery menu."
+T_pw="Type the password of this account:\n%s"
+T_pw_bad="Wrong password. If you don't remember it, start OrkaLinux Recovery from the USB stick: you can set a new one there."
+T_pw_none="No account on this computer has a password, so there is nothing to check. Start OrkaLinux Recovery from the USB stick instead."
+T_space_before="Free space before:"
+T_space_after="Free space now:"
+T_space_points="Restore points take up disk space too, and there are %s of them.\n\nDelete the older ones and keep only the newest?"
+T_working="Working on it, the details are shown below."
+
+case "$L" in
+pl)
+T_menu="Co chcesz zrobić? Twoje pliki zostają, chyba że opcja mówi inaczej."
+T_restore="Przywróć system z punktu przywracania"
+T_packages="Napraw programy (przerwane aktualizacje, zepsute paczki)"
+T_boot="Napraw uruchamianie (bootloader i initramfs)"
+T_kernel="Napraw jądro Linuksa (zainstaluj ponownie)"
+T_apps="Zainstaluj ponownie programy OrkaLinux"
+T_apps_q="Pobrać i zainstalować ponownie programy OrkaLinux, ekrany logowania i startu oraz tapety? Potrzebny internet. Twoje pliki i ustawienia zostają."
+T_kernel_gone="Jądro twojego systemu odpłynęło. Tak bywa, spokojnie - jest na to naprawa: wybierz niżej \"Napraw jądro Linuksa\"."
+T_kernel_q="Zainstalować jądro Linuksa ponownie? Brakujące pliki wrócą z kopii Recovery, a z internetem paczka jądra zainstaluje się jeszcze raz. Twoje pliki zostają."
+T_space="Zwolnij miejsce na dysku"
+T_desktop="Przywróć domyślne ustawienia pulpitu użytkownika"
+T_nvidia="Usuń sterownik NVIDIA (czarny ekran po instalacji)"
+T_password="Zmień hasło użytkownika"
+T_shell="Terminal (dla zaawansowanych)"
+T_continue="Uruchom OrkaLinux normalnie"
+T_reboot="Uruchom ponownie"
+T_poweroff="Wyłącz komputer"
+T_ok="OK"; T_cancel="Wstecz"; T_yes="Tak"; T_no="Nie"
+T_no_points="Nie ma żadnego punktu przywracania. Włącz je w Kopii zapasowej OrkaLinux, jak system znowu będzie działał."
+T_pick_point="Wybierz punkt przywracania:"
+T_before_upd="Przed aktualizacją"
+T_before="Przed"
+T_restore_q="Przywrócić system do stanu z %s?\n\nProgramy, ustawienia i sterowniki wrócą do tamtego stanu. Pliki w katalogu domowym zostają. Na koniec komputer się zrestartuje."
+T_restoring="Przywracam system... Nie wyłączaj komputera, to może potrwać kilka minut."
+T_elapsed="Minęło:"
+T_restored="Gotowe! Komputer się teraz zrestartuje."
+T_failed="Nie udało się. Szczegóły są w /var/log/orka-recovery.log – wyślij mi je na Discordzie."
+T_net="Łączę z internetem..."
+T_no_net="Brak internetu. Naprawy, które muszą coś pobrać, mogą się nie udać."
+T_enter="Naciśnij Enter, żeby wrócić do menu."
+T_done="Gotowe."
+T_pick_user="Wybierz użytkownika:"
+T_no_users="Nie znalazłem żadnego użytkownika."
+T_desktop_q="Przywrócić domyślny panel, kolory, skróty i ustawienia okien dla %s?\n\nStare ustawienia trafią do ~/.config/orka-recovery-backup, nic nie jest usuwane. Pliki zostają."
+T_desktop_done="Gotowe. Stare ustawienia są w %s."
+T_nvidia_q="Usunąć sterownik NVIDIA? System wróci do otwartego sterownika (nouveau). NVIDIA zainstalujesz znowu z Centrum OrkaLinux."
+T_shell_hint="Wpisz exit, żeby wrócić do menu Recovery."
+T_pw="Wpisz hasło konta:\n%s"
+T_pw_bad="Złe hasło. Jeśli go nie pamiętasz, uruchom OrkaLinux Recovery z pendrive'a: tam ustawisz nowe."
+T_pw_none="Żadne konto na tym komputerze nie ma hasła, więc nie ma czego sprawdzić. Uruchom OrkaLinux Recovery z pendrive'a."
+T_space_before="Wolne miejsce przed:"
+T_space_after="Wolne miejsce teraz:"
+T_space_points="Miejsce zajmują też punkty przywracania. Jest ich teraz: %s.\n\nUsunąć starsze i zostawić tylko najnowszy?"
+T_working="Pracuję, szczegóły są niżej."
+;;
+de)
+T_menu="Was möchtest du tun? Deine Dateien bleiben, außer eine Option sagt etwas anderes."
+T_restore="System aus einem Wiederherstellungspunkt wiederherstellen"
+T_packages="Software reparieren (abgebrochene Updates, kaputte Pakete)"
+T_boot="Start reparieren (Bootloader und initramfs)"
+T_kernel="Linux-Kernel reparieren (neu installieren)"
+T_apps="OrkaLinux-Programme neu installieren"
+T_apps_q="OrkaLinux-Programme, Anmelde- und Startbildschirme und Hintergründe neu herunterladen und installieren? Braucht Internet. Deine Dateien und Einstellungen bleiben."
+T_kernel_gone="Der Kernel deines Systems ist abgetrieben. Das kommt vor, keine Sorge - es gibt eine Reparatur: Wähle unten \"Linux-Kernel reparieren\"."
+T_kernel_q="Den Linux-Kernel neu installieren? Fehlende Dateien kommen aus der Recovery-Kopie zurück, mit Internet wird auch das Kernel-Paket neu installiert. Deine Dateien bleiben."
+T_space="Speicherplatz freigeben"
+T_desktop="Desktop-Einstellungen eines Benutzers zurücksetzen"
+T_nvidia="NVIDIA-Treiber entfernen (schwarzer Bildschirm nach der Installation)"
+T_password="Passwort eines Benutzers ändern"
+T_shell="Terminal (für Fortgeschrittene)"
+T_continue="OrkaLinux normal starten"
+T_reboot="Neu starten"
+T_poweroff="Ausschalten"
+T_ok="OK"; T_cancel="Zurück"; T_yes="Ja"; T_no="Nein"
+T_no_points="Es gibt keine Wiederherstellungspunkte. Schalte sie in OrkaLinux Sicherung ein, wenn das System wieder läuft."
+T_pick_point="Wähle einen Wiederherstellungspunkt:"
+T_before_upd="Vor Updates"
+T_before="Vor"
+T_restore_q="System auf den Stand vom %s zurücksetzen?\n\nProgramme, Einstellungen und Treiber kehren zu diesem Stand zurück. Dateien im Home-Ordner bleiben. Am Ende startet der Computer neu."
+T_restoring="Stelle das System wieder her... Schalte den Computer nicht aus, das kann einige Minuten dauern."
+T_elapsed="Vergangen:"
+T_restored="Fertig! Der Computer startet jetzt neu."
+T_failed="Das hat nicht geklappt. Details stehen in /var/log/orka-recovery.log - schick sie mir auf Discord."
+T_net="Verbinde mit dem Internet..."
+T_no_net="Keine Internetverbindung. Reparaturen, die etwas herunterladen, können fehlschlagen."
+T_enter="Drücke Enter, um zum Menü zurückzukehren."
+T_done="Fertig."
+T_pick_user="Wähle einen Benutzer:"
+T_no_users="Keine Benutzer gefunden."
+T_desktop_q="Leiste, Farben, Tastenkürzel und Fenstereinstellungen für %s zurücksetzen?\n\nDie alten Einstellungen kommen nach ~/.config/orka-recovery-backup, gelöscht wird nichts. Dateien bleiben."
+T_desktop_done="Fertig. Die alten Einstellungen liegen in %s."
+T_nvidia_q="NVIDIA-Treiber entfernen? Das System nutzt dann wieder den freien Treiber (nouveau). NVIDIA kannst du später wieder im OrkaLinux Zentrum installieren."
+T_shell_hint="Gib exit ein, um zum Recovery-Menü zurückzukehren."
+T_pw="Gib das Passwort dieses Kontos ein:\n%s"
+T_pw_bad="Falsches Passwort. Wenn du es vergessen hast, starte OrkaLinux Recovery vom USB-Stick: Dort kannst du ein neues festlegen."
+T_pw_none="Kein Konto auf diesem Computer hat ein Passwort, also gibt es nichts zu prüfen. Starte OrkaLinux Recovery vom USB-Stick."
+T_space_before="Freier Speicher vorher:"
+T_space_after="Freier Speicher jetzt:"
+T_space_points="Auch Wiederherstellungspunkte brauchen Platz. Es gibt gerade: %s.\n\nDie älteren löschen und nur den neuesten behalten?"
+T_working="Läuft, Details stehen unten."
+;;
+fr)
+T_menu="Que veux-tu faire ? Tes fichiers restent, sauf si une option dit le contraire."
+T_restore="Restaurer le système depuis un point de restauration"
+T_packages="Réparer les logiciels (mises à jour interrompues, paquets cassés)"
+T_boot="Réparer le démarrage (chargeur et initramfs)"
+T_kernel="Réparer le noyau Linux (le réinstaller)"
+T_apps="Réinstaller les applis OrkaLinux"
+T_apps_q="Télécharger et réinstaller les applis OrkaLinux, les écrans de connexion et de démarrage et les fonds d'écran ? Il faut Internet. Tes fichiers et réglages restent."
+T_kernel_gone="Le noyau de ton système est parti à la dérive. Ça arrive, pas de panique - il y a une réparation : choisis \"Réparer le noyau Linux\" plus bas."
+T_kernel_q="Réinstaller le noyau Linux ? Les fichiers manquants reviennent de la copie de Recovery, et avec Internet le paquet du noyau est aussi réinstallé. Tes fichiers restent."
+T_space="Libérer de l'espace disque"
+T_desktop="Réinitialiser les réglages du bureau d'un utilisateur"
+T_nvidia="Supprimer le pilote NVIDIA (écran noir après l'installation)"
+T_password="Changer le mot de passe d'un utilisateur"
+T_shell="Terminal (avancé)"
+T_continue="Démarrer OrkaLinux normalement"
+T_reboot="Redémarrer"
+T_poweroff="Éteindre"
+T_ok="OK"; T_cancel="Retour"; T_yes="Oui"; T_no="Non"
+T_no_points="Il n'y a aucun point de restauration. Active-les dans Sauvegarde OrkaLinux quand le système remarchera."
+T_pick_point="Choisis un point de restauration :"
+T_before_upd="Avant les mises à jour"
+T_before="Avant"
+T_restore_q="Restaurer le système à l'état du %s ?\n\nApplis, réglages et pilotes reviennent à cet état. Les fichiers du dossier personnel restent. L'ordinateur redémarre à la fin."
+T_restoring="Restauration du système... N'éteins pas l'ordinateur, cela peut prendre plusieurs minutes."
+T_elapsed="Temps écoulé :"
+T_restored="Terminé ! L'ordinateur va redémarrer."
+T_failed="Ça n'a pas marché. Les détails sont dans /var/log/orka-recovery.log - envoie-les-moi sur Discord."
+T_net="Connexion à Internet..."
+T_no_net="Pas de connexion Internet. Les réparations qui téléchargent quelque chose peuvent échouer."
+T_enter="Appuie sur Entrée pour revenir au menu."
+T_done="Terminé."
+T_pick_user="Choisis un utilisateur :"
+T_no_users="Aucun utilisateur trouvé."
+T_desktop_q="Réinitialiser le panneau, les couleurs, les raccourcis et les réglages des fenêtres pour %s ?\n\nLes anciens réglages vont dans ~/.config/orka-recovery-backup, rien n'est supprimé. Les fichiers restent."
+T_desktop_done="Terminé. Les anciens réglages sont dans %s."
+T_nvidia_q="Supprimer le pilote NVIDIA ? Le système revient au pilote libre (nouveau). Tu pourras réinstaller NVIDIA depuis le Centre OrkaLinux."
+T_shell_hint="Tape exit pour revenir au menu Recovery."
+T_pw="Tape le mot de passe de ce compte :\n%s"
+T_pw_bad="Mauvais mot de passe. Si tu l'as oublié, lance OrkaLinux Recovery depuis la clé USB : tu pourras en choisir un nouveau."
+T_pw_none="Aucun compte de cet ordinateur n'a de mot de passe, il n'y a donc rien à vérifier. Lance OrkaLinux Recovery depuis la clé USB."
+T_space_before="Espace libre avant :"
+T_space_after="Espace libre maintenant :"
+T_space_points="Les points de restauration prennent aussi de la place. Il y en a : %s.\n\nSupprimer les anciens et garder seulement le plus récent ?"
+T_working="En cours, les détails sont affichés ci-dessous."
+;;
+es)
+T_menu="¿Qué quieres hacer? Tus archivos se quedan, salvo que una opción diga lo contrario."
+T_restore="Restaurar el sistema desde un punto de restauración"
+T_packages="Reparar programas (actualizaciones a medias, paquetes rotos)"
+T_boot="Reparar el arranque (gestor de arranque e initramfs)"
+T_kernel="Reparar el kernel de Linux (reinstalarlo)"
+T_apps="Reinstalar las aplicaciones de OrkaLinux"
+T_apps_q="¿Descargar y reinstalar las aplicaciones de OrkaLinux, las pantallas de inicio de sesión y de arranque y los fondos? Hace falta internet. Tus archivos y ajustes se quedan."
+T_kernel_gone="El kernel de tu sistema se ha ido a la deriva. Pasa, tranquilo - tiene arreglo: elige \"Reparar el kernel de Linux\" abajo."
+T_kernel_q="¿Reinstalar el kernel de Linux? Los archivos que faltan vuelven de la copia de Recovery y, con internet, el paquete del kernel también se reinstala. Tus archivos se quedan."
+T_space="Liberar espacio en el disco"
+T_desktop="Restablecer el escritorio de un usuario"
+T_nvidia="Quitar el controlador NVIDIA (pantalla negra tras instalarlo)"
+T_password="Cambiar la contraseña de un usuario"
+T_shell="Terminal (avanzado)"
+T_continue="Iniciar OrkaLinux normalmente"
+T_reboot="Reiniciar"
+T_poweroff="Apagar"
+T_ok="Aceptar"; T_cancel="Atrás"; T_yes="Sí"; T_no="No"
+T_no_points="No hay puntos de restauración. Actívalos en OrkaLinux Backup cuando el sistema vuelva a funcionar."
+T_pick_point="Elige un punto de restauración:"
+T_before_upd="Antes de actualizar"
+T_before="Antes de"
+T_restore_q="¿Restaurar el sistema al estado del %s?\n\nLas aplicaciones, los ajustes y los controladores vuelven a ese estado. Los archivos de la carpeta personal se quedan. Al final el ordenador se reinicia."
+T_restoring="Restaurando el sistema... No apagues el ordenador, puede tardar varios minutos."
+T_elapsed="Tiempo transcurrido:"
+T_restored="¡Listo! El ordenador se reiniciará ahora."
+T_failed="No ha funcionado. Los detalles están en /var/log/orka-recovery.log - mándamelos por Discord."
+T_net="Conectando a Internet..."
+T_no_net="Sin conexión a Internet. Las reparaciones que descargan algo pueden fallar."
+T_enter="Pulsa Intro para volver al menú."
+T_done="Listo."
+T_pick_user="Elige un usuario:"
+T_no_users="No se encontraron usuarios."
+T_desktop_q="¿Restablecer el panel, los colores, los atajos y los ajustes de ventanas de %s?\n\nLos ajustes antiguos se mueven a ~/.config/orka-recovery-backup, no se borra nada. Los archivos se quedan."
+T_desktop_done="Listo. Los ajustes antiguos están en %s."
+T_nvidia_q="¿Quitar el controlador NVIDIA? El sistema vuelve al controlador libre (nouveau). Puedes volver a instalar NVIDIA desde OrkaLinux Center."
+T_shell_hint="Escribe exit para volver al menú de Recovery."
+T_pw="Escribe la contraseña de esta cuenta:\n%s"
+T_pw_bad="Contraseña incorrecta. Si no la recuerdas, inicia OrkaLinux Recovery desde el USB: allí puedes poner una nueva."
+T_pw_none="Ninguna cuenta de este ordenador tiene contraseña, así que no hay nada que comprobar. Inicia OrkaLinux Recovery desde el USB."
+T_space_before="Espacio libre antes:"
+T_space_after="Espacio libre ahora:"
+T_space_points="Los puntos de restauración también ocupan espacio. Ahora hay: %s.\n\n¿Eliminar los antiguos y dejar solo el más reciente?"
+T_working="Trabajando, los detalles se muestran abajo."
+;;
+it)
+T_menu="Cosa vuoi fare? I tuoi file restano, a meno che un'opzione non dica il contrario."
+T_restore="Ripristina il sistema da un punto di ripristino"
+T_packages="Ripara i programmi (aggiornamenti interrotti, pacchetti rotti)"
+T_boot="Ripara l'avvio (bootloader e initramfs)"
+T_kernel="Ripara il kernel Linux (reinstallalo)"
+T_apps="Reinstalla le app di OrkaLinux"
+T_apps_q="Scaricare e reinstallare le app di OrkaLinux, le schermate di accesso e di avvio e gli sfondi? Serve internet. I tuoi file e le impostazioni restano."
+T_kernel_gone="Il kernel del tuo sistema è andato alla deriva. Succede, tranquillo - c'è una soluzione: scegli \"Ripara il kernel Linux\" qui sotto."
+T_kernel_q="Reinstallare il kernel Linux? I file mancanti tornano dalla copia di Recovery e, con internet, anche il pacchetto del kernel viene reinstallato. I tuoi file restano."
+T_space="Libera spazio sul disco"
+T_desktop="Ripristina il desktop di un utente"
+T_nvidia="Rimuovi il driver NVIDIA (schermo nero dopo l'installazione)"
+T_password="Cambia la password di un utente"
+T_shell="Terminale (avanzato)"
+T_continue="Avvia OrkaLinux normalmente"
+T_reboot="Riavvia"
+T_poweroff="Spegni"
+T_ok="OK"; T_cancel="Indietro"; T_yes="Sì"; T_no="No"
+T_no_points="Non ci sono punti di ripristino. Attivali in OrkaLinux Backup quando il sistema funziona di nuovo."
+T_pick_point="Scegli un punto di ripristino:"
+T_before_upd="Prima degli aggiornamenti"
+T_before="Prima di"
+T_restore_q="Ripristinare il sistema allo stato del %s?\n\nApp, impostazioni e driver tornano a quello stato. I file nella cartella home restano. Alla fine il computer si riavvia."
+T_restoring="Ripristino del sistema... Non spegnere il computer, può richiedere alcuni minuti."
+T_elapsed="Tempo trascorso:"
+T_restored="Fatto! Il computer ora si riavvia."
+T_failed="Non ha funzionato. I dettagli sono in /var/log/orka-recovery.log - mandameli su Discord."
+T_net="Connessione a Internet..."
+T_no_net="Nessuna connessione a Internet. Le riparazioni che scaricano qualcosa potrebbero fallire."
+T_enter="Premi Invio per tornare al menu."
+T_done="Fatto."
+T_pick_user="Scegli un utente:"
+T_no_users="Nessun utente trovato."
+T_desktop_q="Ripristinare pannello, colori, scorciatoie e impostazioni delle finestre per %s?\n\nLe vecchie impostazioni vanno in ~/.config/orka-recovery-backup, non si cancella nulla. I file restano."
+T_desktop_done="Fatto. Le vecchie impostazioni sono in %s."
+T_nvidia_q="Rimuovere il driver NVIDIA? Il sistema torna al driver libero (nouveau). Puoi reinstallare NVIDIA da OrkaLinux Center."
+T_shell_hint="Scrivi exit per tornare al menu di Recovery."
+T_pw="Scrivi la password di questo account:\n%s"
+T_pw_bad="Password sbagliata. Se non la ricordi, avvia OrkaLinux Recovery dalla chiavetta USB: lì puoi impostarne una nuova."
+T_pw_none="Nessun account su questo computer ha una password, quindi non c'è nulla da controllare. Avvia OrkaLinux Recovery dalla chiavetta USB."
+T_space_before="Spazio libero prima:"
+T_space_after="Spazio libero ora:"
+T_space_points="Anche i punti di ripristino occupano spazio. Ora ce ne sono: %s.\n\nEliminare quelli vecchi e tenere solo il più recente?"
+T_working="Al lavoro, i dettagli sono qui sotto."
+;;
+pt)
+T_menu="O que você quer fazer? Seus arquivos ficam, a menos que uma opção diga o contrário."
+T_restore="Restaurar o sistema a partir de um ponto de restauração"
+T_packages="Reparar programas (atualizações interrompidas, pacotes quebrados)"
+T_boot="Reparar a inicialização (bootloader e initramfs)"
+T_kernel="Reparar o kernel do Linux (reinstalar)"
+T_apps="Reinstalar os apps do OrkaLinux"
+T_apps_q="Baixar e reinstalar os apps do OrkaLinux, as telas de login e de inicialização e os papéis de parede? Precisa de internet. Seus arquivos e configurações ficam."
+T_kernel_gone="O kernel do seu sistema foi levado pela correnteza. Acontece, relaxa - tem conserto: escolha \"Reparar o kernel do Linux\" abaixo."
+T_kernel_q="Reinstalar o kernel do Linux? Os arquivos que faltam voltam da cópia do Recovery e, com internet, o pacote do kernel também é reinstalado. Seus arquivos ficam."
+T_space="Liberar espaço no disco"
+T_desktop="Restaurar a área de trabalho de um usuário"
+T_nvidia="Remover o driver NVIDIA (tela preta depois de instalar)"
+T_password="Mudar a senha de um usuário"
+T_shell="Terminal (avançado)"
+T_continue="Iniciar o OrkaLinux normalmente"
+T_reboot="Reiniciar"
+T_poweroff="Desligar"
+T_ok="OK"; T_cancel="Voltar"; T_yes="Sim"; T_no="Não"
+T_no_points="Não há pontos de restauração. Ative-os no OrkaLinux Backup quando o sistema voltar a funcionar."
+T_pick_point="Escolha um ponto de restauração:"
+T_before_upd="Antes das atualizações"
+T_before="Antes do"
+T_restore_q="Restaurar o sistema para o estado de %s?\n\nApps, configurações e drivers voltam àquele estado. Os arquivos da pasta pessoal ficam. No fim o computador reinicia."
+T_restoring="Restaurando o sistema... Não desligue o computador, isso pode levar alguns minutos."
+T_elapsed="Tempo decorrido:"
+T_restored="Pronto! O computador vai reiniciar agora."
+T_failed="Não funcionou. Os detalhes estão em /var/log/orka-recovery.log - mande para mim no Discord."
+T_net="Conectando à Internet..."
+T_no_net="Sem conexão com a Internet. Reparos que baixam algo podem falhar."
+T_enter="Pressione Enter para voltar ao menu."
+T_done="Pronto."
+T_pick_user="Escolha um usuário:"
+T_no_users="Nenhum usuário encontrado."
+T_desktop_q="Restaurar o painel, as cores, os atalhos e as configurações de janelas de %s?\n\nAs configurações antigas vão para ~/.config/orka-recovery-backup, nada é apagado. Os arquivos ficam."
+T_desktop_done="Pronto. As configurações antigas estão em %s."
+T_nvidia_q="Remover o driver NVIDIA? O sistema volta ao driver livre (nouveau). Você pode instalar a NVIDIA de novo pelo OrkaLinux Center."
+T_shell_hint="Digite exit para voltar ao menu do Recovery."
+T_pw="Digite a senha desta conta:\n%s"
+T_pw_bad="Senha errada. Se você não lembra, inicie o OrkaLinux Recovery pelo pendrive: lá dá para definir uma nova."
+T_pw_none="Nenhuma conta deste computador tem senha, então não há o que conferir. Inicie o OrkaLinux Recovery pelo pendrive."
+T_space_before="Espaço livre antes:"
+T_space_after="Espaço livre agora:"
+T_space_points="Os pontos de restauração também ocupam espaço. Agora há: %s.\n\nExcluir os antigos e deixar só o mais recente?"
+T_working="Trabalhando, os detalhes aparecem abaixo."
+;;
+uk)
+T_menu="Що ви хочете зробити? Ваші файли залишаться, якщо опція не каже інакше."
+T_restore="Відновити систему з точки відновлення"
+T_packages="Полагодити програми (перервані оновлення, зламані пакунки)"
+T_boot="Полагодити запуск (завантажувач і initramfs)"
+T_kernel="Полагодити ядро Linux (встановити знову)"
+T_apps="Перевстановити програми OrkaLinux"
+T_apps_q="Завантажити й перевстановити програми OrkaLinux, екрани входу та запуску і шпалери? Потрібен інтернет. Ваші файли й налаштування залишаться."
+T_kernel_gone="Ядро вашої системи віднесло течією. Таке буває, не хвилюйтеся - це можна виправити: виберіть нижче \"Полагодити ядро Linux\"."
+T_kernel_q="Встановити ядро Linux знову? Відсутні файли повернуться з копії Recovery, а з інтернетом пакет ядра теж встановиться заново. Ваші файли залишаться."
+T_space="Звільнити місце на диску"
+T_desktop="Скинути налаштування стільниці користувача"
+T_nvidia="Видалити драйвер NVIDIA (чорний екран після встановлення)"
+T_password="Змінити пароль користувача"
+T_shell="Термінал (для досвідчених)"
+T_continue="Запустити OrkaLinux як звичайно"
+T_reboot="Перезапустити"
+T_poweroff="Вимкнути"
+T_ok="OK"; T_cancel="Назад"; T_yes="Так"; T_no="Ні"
+T_no_points="Немає жодної точки відновлення. Увімкніть їх в OrkaLinux Backup, коли система знову працюватиме."
+T_pick_point="Виберіть точку відновлення:"
+T_before_upd="Перед оновленням"
+T_before="Перед"
+T_restore_q="Відновити систему до стану з %s?\n\nПрограми, налаштування й драйвери повернуться до того стану. Файли в домашній теці залишаться. Наприкінці комп'ютер перезапуститься."
+T_restoring="Відновлюю систему... Не вимикайте комп'ютер, це може тривати кілька хвилин."
+T_elapsed="Минуло:"
+T_restored="Готово! Зараз комп'ютер перезапуститься."
+T_failed="Не вийшло. Подробиці в /var/log/orka-recovery.log - надішліть їх мені в Discord."
+T_net="Підключення до інтернету..."
+T_no_net="Немає інтернету. Ремонт, якому треба щось завантажити, може не вдатися."
+T_enter="Натисніть Enter, щоб повернутися до меню."
+T_done="Готово."
+T_pick_user="Виберіть користувача:"
+T_no_users="Користувачів не знайдено."
+T_desktop_q="Скинути панель, кольори, скорочення й налаштування вікон для %s?\n\nСтарі налаштування переносяться в ~/.config/orka-recovery-backup, нічого не видаляється. Файли залишаються."
+T_desktop_done="Готово. Старі налаштування в %s."
+T_nvidia_q="Видалити драйвер NVIDIA? Система повернеться до відкритого драйвера (nouveau). NVIDIA можна знову встановити з OrkaLinux Center."
+T_shell_hint="Введіть exit, щоб повернутися до меню Recovery."
+T_pw="Введіть пароль облікового запису:\n%s"
+T_pw_bad="Неправильний пароль. Якщо ви його не пам'ятаєте, запустіть OrkaLinux Recovery з флешки: там можна встановити новий."
+T_pw_none="Жоден обліковий запис на цьому комп'ютері не має пароля, тож перевіряти нічого. Запустіть OrkaLinux Recovery з флешки."
+T_space_before="Вільне місце до:"
+T_space_after="Вільне місце зараз:"
+T_space_points="Точки відновлення теж займають місце. Зараз їх: %s.\n\nВидалити старіші й залишити лише найновішу?"
+T_working="Працюю, подробиці нижче."
+;;
+esac
+
+wt() {
+	whiptail --backtitle "$T_back" --ok-button "$T_ok" --cancel-button "$T_cancel" \
+		--yes-button "$T_yes" --no-button "$T_no" "$@" 3>&1 1>&2 2>&3
+}
+
+msg() { wt --title "OrkaLinux Recovery" --msgbox "$1" 12 70; }
+
+ask() { wt --title "OrkaLinux Recovery" --defaultno --yesno "$1" 14 74; }
+
+WIFI=""
+for f in ${ORKA_CHROOT:+/run/orka-recovery/recovery-wifi} /usr/share/orkalinux/recovery-wifi; do
+	[ -r "$f" ] && . "$f" && wifi_texts "$L" && WIFI=yes && break
+done
+
+console_begin() {
+	NET=""
+	JOB="$1"
+	clear
+	printf '\033[1;44;97m %-78s\033[0m\n\n' "$T_back"
+	printf '%s\n\n' "$1"
+	echo "=== $(date '+%F %T') $1" >> "$LOG"
+}
+
+console_end() {
+	echo
+	if [ "$1" -eq 0 ]; then
+		printf '\033[1;32m%s\033[0m\n' "$T_done"
+	else
+		printf '\033[1;31m%s\033[0m\n' "$T_failed"
+	fi
+	printf '%s' "$T_enter"
+	read -r _
+}
+
+run() {
+	echo "\$ $*" | tee -a "$LOG"
+	"$@" 2>&1 | tee -a "$LOG"
+	return "${PIPESTATUS[0]}"
+}
+
+network() {
+	case "$NET" in yes) return 0 ;; no) return 1 ;; esac
+	NET=no
+	echo "$T_net"
+	if [ -n "$WIFI" ]; then
+		net_start
+		if ! net_wait; then
+			wifi_menu
+			clear
+			printf '\033[1;44;97m %-78s\033[0m\n\n%s\n\n' "$T_back" "$JOB"
+		fi
+	else
+		systemctl start NetworkManager >/dev/null 2>&1
+	fi
+	if ! nm-online -q -t 10; then
+		echo "$T_no_net"
+		return 1
+	fi
+	if [ -n "$ORKA_CHROOT" ] && grep -qs '^nameserver' /run/NetworkManager/resolv.conf &&
+		! cmp -s /run/NetworkManager/resolv.conf /etc/resolv.conf; then
+		{ cat /run/NetworkManager/resolv.conf > /etc/resolv.conf; } 2>/dev/null
+	fi
+	if ! timeout 12 getent hosts deb.debian.org >/dev/null &&
+		! timeout 12 getent hosts cyz-yt.github.io >/dev/null; then
+		echo "$T_no_net"
+		return 1
+	fi
+	NET=yes
+	return 0
+}
+
+pick_user() {
+	local items=()
+	while IFS=: read -r name _ uid _ _ home _; do
+		[ "$uid" -ge 1000 ] && [ "$uid" -lt 60000 ] && [ -d "$home" ] && items+=("$name" "$home")
+	done < /etc/passwd
+	if [ ${#items[@]} -eq 0 ]; then
+		msg "$T_no_users"
+		return 1
+	fi
+	wt --title "OrkaLinux Recovery" --menu "$T_pick_user" 16 70 6 "${items[@]}"
+}
+
+power() {
+	clear
+	if [ -n "$ORKA_CHROOT" ]; then
+		[ "$1" = reboot ] && exit 10
+		exit 11
+	elif [ -n "$ORKA_NOSYSTEMD" ]; then
+		sync
+		mount -o remount,ro / 2>/dev/null
+		echo 1 > /proc/sys/kernel/sysrq
+		[ "$1" = reboot ] && echo b > /proc/sysrq-trigger || echo o > /proc/sysrq-trigger
+	else
+		systemctl "$1"
+	fi
+	sleep 30
+}
+
+root_disk() {
+	lsblk -nspo NAME,TYPE "$(findmnt -no SOURCE / | sed 's/\[.*//')" 2>/dev/null \
+		| awk '$NF == "disk" { sub(/^[^\/]*/, "", $1); print $1; exit }'
+}
+
+restore_init() {
+	local d rc=0
+	for d in bin sbin lib lib64; do
+		[ -e "/$d" ] || { [ -d "/usr/$d" ] && run ln -sfn "usr/$d" "/$d"; }
+	done
+	if [ ! -x /usr/lib/systemd/systemd ]; then
+		network
+		run apt-get install --reinstall -y systemd systemd-sysv || rc=1
+	elif [ ! -e /usr/sbin/reboot ] || [ ! -e /usr/sbin/poweroff ]; then
+		network && run apt-get install --reinstall -y systemd-sysv
+	fi
+	if [ ! -x /usr/sbin/init ] && [ -x /usr/lib/systemd/systemd ]; then
+		run ln -sfn ../lib/systemd/systemd /usr/sbin/init || rc=1
+	fi
+	return $rc
+}
+
+do_restore() {
+	local list items=() name date pick
+	list="$("$HELPER" list 2>/dev/null | python3 -c '
+import json, sys, time
+try:
+    data = json.load(sys.stdin)
+except ValueError:
+    sys.exit(0)
+for s in sorted(data.get("snapshots", []), key=lambda s: s["name"], reverse=True):
+    d = time.strftime("%d.%m.%Y %H:%M", time.strptime(s["name"], "%Y-%m-%d_%H-%M-%S"))
+    print(s["name"] + "\t" + (d + "   " + s["comment"]).strip())
+')"
+	if [ -z "$list" ]; then
+		msg "$T_no_points"
+		return
+	fi
+	while IFS=$'\t' read -r name date; do
+		date="${date/%   Before updates/   $T_before_upd}"
+		date="${date/   Before OrkaLinux B/   $T_before OrkaLinux B}"
+		items+=("$name" "$date")
+	done <<< "$list"
+	pick="$(wt --title "OrkaLinux Recovery" --notags --menu "$T_pick_point" 18 76 8 "${items[@]}")" || return
+	date="$(printf '%s\n' "$list" | awk -F'\t' -v n="$pick" '$1 == n { print $2 }')"
+	ask "$(printf "$T_restore_q" "${date%%   *}")" || return
+	run_restore "$pick"
+}
+
+RLOG=/run/orka-recovery-restore.log
+DONE_RE='Restore completed|completed successfully|Rebooting|sent [0-9,.]+ bytes'
+run_restore() {
+	local pick="$1" start=$SECONDS rc pct last el out prompt
+	echo "=== $(date '+%F %T') restore $pick" > "$RLOG"
+	"$HELPER" restore "$pick" >> "$RLOG" 2>&1 &
+	local pid=$!
+	prompt="$(printf '%s\n\n%s 0:00\n-' "$T_restoring" "$T_elapsed")"
+	while kill -0 "$pid" 2>/dev/null; do
+		out="$(tail -c 8192 "$RLOG" | tr '\r' '\n')"
+		el=$((SECONDS - start))
+		if printf '%s\n' "$out" | grep -Eq "$DONE_RE"; then
+			pct=100
+			last="$T_restored"
+		else
+			pct="$(printf '%s\n' "$out" | grep -o '[0-9]\{1,3\}\(\.[0-9]*\)\? *%' | tail -n 1 | sed 's/[.% ].*//')"
+			[ "$pct" = 0 ] && pct=""
+			last="$(printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | grep -v '^\*\**$' | tail -n 1 | cut -c 1-60)"
+			[ -n "$pct" ] || pct=$(awk -v t="$el" 'BEGIN { printf "%d", 95 * (1 - exp(-t * 0.693 / 120)) }')
+		fi
+		printf 'XXX\n%s\n%s\n\n%s %d:%02d\n%s\nXXX\n' "$pct" "$T_restoring" "$T_elapsed" $((el / 60)) $((el % 60)) "${last:--}"
+		sleep 1
+	done | whiptail --backtitle "$T_back" --title "OrkaLinux Recovery" --gauge "$prompt" 13 72 0
+	wait "$pid"
+	rc=$?
+	cat "$RLOG" >> "$LOG" 2>/dev/null
+	if [ "$rc" -eq 0 ]; then
+		msg "$T_restored"
+		power reboot
+	else
+		msg "$T_failed"
+	fi
+}
+
+do_packages() {
+	console_begin "$T_packages"
+	network
+	local rc=0
+	restore_init || rc=1
+	run dpkg --configure -a || rc=1
+	run apt-get -f install -y || rc=1
+	run apt-get update || rc=1
+	run apt-get -f install -y || rc=1
+	console_end $rc
+}
+
+installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'ok installed'; }
+
+kernel_tools() {
+	local rc=0 want=initramfs-tools
+	installed initramfs-tools || want="$want plymouth plymouth-label plymouth-themes"
+	grep -qsE '^[^#[:space:]]' /etc/crypttab && want="$want cryptsetup-initramfs"
+	local p missing=""
+	for p in $want; do installed "$p" || missing="$missing $p"; done
+	if [ -n "$missing" ]; then
+		network || return 0
+		run apt-get update
+		run apt-get install -y $missing || rc=1
+	fi
+	if installed initramfs-tools && [ -e /etc/kernel/postinst.d/dracut ]; then
+		run apt-get purge -y dracut dracut-core || rc=1
+	fi
+	if command -v plymouth-set-default-theme >/dev/null && ! grep -qs '^Theme=' /etc/plymouth/plymouthd.conf; then
+		run plymouth-set-default-theme orkalinux-fill
+	fi
+	return $rc
+}
+
+make_initrd() {
+	command -v update-initramfs >/dev/null || return 0
+	run update-initramfs -u -k all
+}
+
+restore_kernels() {
+	local d v rc=0 copy=""
+	[ -s /boot/orkalinux-recovery/version ] && copy="$(cat /boot/orkalinux-recovery/version)"
+	[ -x /usr/sbin/orkalinux-recovery-kernel ] && run /usr/sbin/orkalinux-recovery-kernel restore-modules
+	for d in /usr/lib/modules/*/; do
+		v="$(basename "$d")"
+		[ -e "$d/modules.dep" ] || [ -d "$d/kernel" ] || continue
+		if [ ! -e "/boot/vmlinuz-$v" ]; then
+			if [ "$v" = "$copy" ] && [ -s /boot/orkalinux-recovery/vmlinuz ]; then
+				run cp /boot/orkalinux-recovery/vmlinuz "/boot/vmlinuz-$v" || rc=1
+			else
+				network
+				run apt-get install --reinstall -y "linux-image-$v" || rc=1
+			fi
+		fi
+		if [ -e "/boot/vmlinuz-$v" ] && [ ! -e "/boot/initrd.img-$v" ]; then
+			if command -v update-initramfs >/dev/null; then
+				run update-initramfs -c -k "$v" || rc=1
+			elif [ "$v" = "$copy" ] && [ -s /boot/orkalinux-recovery/initrd.img ]; then
+				run cp /boot/orkalinux-recovery/initrd.img "/boot/initrd.img-$v" || rc=1
+			else
+				rc=1
+			fi
+		fi
+	done
+	if ! ls /boot/vmlinuz-* >/dev/null 2>&1; then
+		network && run apt-get update
+		run apt-get install --reinstall -y linux-image-amd64 || rc=1
+	fi
+	return $rc
+}
+
+no_modules() { [ ! -e "/usr/lib/modules/$(uname -r)/modules.dep" ]; }
+
+kernel_gone() {
+	! ls /boot/vmlinuz-* >/dev/null 2>&1 && return 0
+	[ -e "/boot/vmlinuz-$(uname -r)" ] && [ -e "/boot/initrd.img-$(uname -r)" ] && return 1
+	[ "$(cat /boot/orkalinux-recovery/version 2>/dev/null)" = "$(uname -r)" ]
+}
+
+ESP=/boot/efi
+ensure_esp() {
+	local dev
+	[ -d /sys/firmware/efi ] || return 0
+	mountpoint -q "$ESP" && return 0
+	modprobe vfat 2>/dev/null
+	mount "$ESP" 2>/dev/null && return 0
+	dev="$(lsblk -prno NAME,PARTTYPE 2>/dev/null | awk 'tolower($2) == "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" { print $1; exit }')"
+	[ -n "$dev" ] || return 1
+	mkdir -p "$ESP"
+	run mount "$dev" "$ESP"
+}
+
+is_sdboot() {
+	[ -d /sys/firmware/efi ] && command -v bootctl >/dev/null || return 1
+	[ -d "$ESP/loader/entries" ] || [ -f "$ESP/loader/loader.conf" ] || [ ! -d /boot/grub ]
+}
+
+fix_cmdline() {
+	local f=/etc/kernel/cmdline root opts sub
+	if [ ! -s "$f" ]; then
+		root="$(awk '$1 !~ /^#/ && $2 == "/" { print $1; exit }' /etc/fstab)"
+		opts="$(awk '$1 !~ /^#/ && $2 == "/" { print $4; exit }' /etc/fstab)"
+		[ -n "$root" ] || return 1
+		sub="$(echo "$opts" | tr ',' '\n' | grep '^subvol=' || true)"
+		mkdir -p /etc/kernel
+		echo "root=$root ro quiet splash${sub:+ rootflags=$sub}" > "$f"
+	fi
+	sed -i -E 's/ ?systemd\.unit=[^ ]*//g' "$f"
+	echo "/etc/kernel/cmdline: $(cat "$f")" | tee -a "$LOG"
+}
+
+update_bootloader() {
+	local rc=0 k v
+	if is_sdboot; then
+		fix_cmdline || rc=1
+		for k in /boot/vmlinuz-*; do
+			[ -e "$k" ] || continue
+			v="${k#/boot/vmlinuz-}"
+			run kernel-install add "$v" "$k" "/boot/initrd.img-$v" || rc=1
+		done
+	else
+		run update-grub || rc=1
+	fi
+	return $rc
+}
+
+sdboot_env() {
+	is_sdboot || return 0
+	export SYSTEMD_ESP_PATH="$ESP" SYSTEMD_RELAX_ESP_CHECKS=1
+}
+
+kernel_pkgs() {
+	dpkg-query -W -f='${Package} ${Status}\n' 'linux-image-[0-9]*' 2>/dev/null | awk '$NF == "installed" { print $1 }'
+}
+
+do_kernel() {
+	ask "$T_kernel_q" || return
+	console_begin "$T_kernel"
+	local rc=0 pkgs
+	mount -a 2>/dev/null
+	ensure_esp >/dev/null 2>&1
+	sdboot_env
+	restore_init || rc=1
+	kernel_tools || rc=1
+	restore_kernels || rc=1
+	ensure_esp || rc=1
+	sdboot_env
+	pkgs="$(kernel_pkgs)"
+	if network; then
+		run apt-get update || rc=1
+		if [ -n "$pkgs" ]; then
+			run apt-get install --reinstall -y $pkgs || rc=1
+		fi
+		if ! installed linux-image-amd64; then
+			if grep -rqs 'trixie-backports' /etc/apt/sources.list /etc/apt/sources.list.d/; then
+				run apt-get install -y -t trixie-backports linux-image-amd64 || rc=1
+			else
+				run apt-get install -y linux-image-amd64 || rc=1
+			fi
+		fi
+		installed linux-sysctl-defaults || run apt-get install -y linux-sysctl-defaults
+		run apt-mark manual linux-image-amd64 $(kernel_pkgs) || rc=1
+	fi
+	make_initrd || rc=1
+	update_bootloader || rc=1
+	[ -x /usr/sbin/orkalinux-recovery-kernel ] && run /usr/sbin/orkalinux-recovery-kernel
+	console_end $rc
+}
+
+do_apps() {
+	ask "$T_apps_q" || return
+	console_begin "$T_apps"
+	local rc=0
+	if network; then
+		run apt-get update || rc=1
+		run apt-get install --reinstall -y orkalinux-base orkalinux-wallpapers || rc=1
+		run apt-get install -y orkalinux-desktop || rc=1
+	else
+		rc=1
+	fi
+	console_end $rc
+}
+
+do_boot() {
+	console_begin "$T_boot"
+	local rc=0
+	mount -a 2>/dev/null
+	ensure_esp || rc=1
+	sdboot_env
+	restore_init || rc=1
+	kernel_tools || rc=1
+	restore_kernels || rc=1
+	make_initrd || rc=1
+	if is_sdboot; then
+		run bootctl update --graceful || rc=1
+		update_bootloader || rc=1
+	elif [ -d /sys/firmware/efi ]; then
+		run grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=debian \
+			--force-extra-removable --recheck || rc=1
+		run update-grub || rc=1
+	else
+		disk="$(root_disk)"
+		if [ -n "$disk" ]; then
+			run grub-install "$disk" || rc=1
+		fi
+		run update-grub || rc=1
+	fi
+	[ -x /usr/sbin/orkalinux-recovery-kernel ] && run /usr/sbin/orkalinux-recovery-kernel
+	console_end $rc
+}
+
+do_space() {
+	local points count p old=""
+	points="$("$HELPER" list 2>/dev/null | python3 -c '
+import json, sys
+try:
+    data = json.load(sys.stdin)
+except ValueError:
+    sys.exit(0)
+print("\n".join(sorted(s["name"] for s in data.get("snapshots", []))))
+')"
+	count="$(printf '%s' "$points" | grep -c .)"
+	[ "$count" -gt 1 ] && ask "$(printf "$T_space_points" "$count")" && old="$(printf '%s\n' "$points" | head -n -1)"
+	console_begin "$T_space"
+	echo "$T_space_before $(df -h --output=avail / | tail -n 1 | tr -d ' ')"
+	echo
+	run apt-get clean
+	run journalctl --vacuum-size=100M
+	command -v flatpak >/dev/null && run flatpak uninstall --unused -y --noninteractive
+	rm -rf /var/tmp/* 2>/dev/null
+	for p in $old; do run "$HELPER" delete "$p"; done
+	echo
+	echo "$T_space_after $(df -h --output=avail / | tail -n 1 | tr -d ' ')"
+	console_end 0
+}
+
+do_desktop() {
+	local user home backup f
+	user="$(pick_user)" || return
+	home="$(getent passwd "$user" | cut -d: -f6)"
+	ask "$(printf "$T_desktop_q" "$user")" || return
+	backup="$home/.config/orka-recovery-backup/$(date +%Y-%m-%d_%H-%M)"
+	mkdir -p "$backup"
+	for f in plasma-org.kde.plasma.desktop-appletsrc plasmashellrc plasmarc kwinrc kwinrulesrc \
+		kdeglobals kdedefaults kglobalshortcutsrc khotkeysrc kscreenlockerrc ksplashrc kcminputrc \
+		plasma-localerc powermanagementprofilesrc powerdevilrc orkalinux/plain-windows orkalinux/window-buttons \
+		gtkrc gtkrc-2.0 gtk-3.0/settings.ini gtk-3.0/gtk.css gtk-3.0/colors.css \
+		gtk-4.0/settings.ini gtk-4.0/gtk.css gtk-4.0/colors.css; do
+		[ -e "$home/.config/$f" ] || continue
+		mkdir -p "$(dirname "$backup/$f")"
+		mv "$home/.config/$f" "$backup/$f"
+	done
+	if [ -f /etc/skel/.config/kglobalshortcutsrc ]; then
+		cp /etc/skel/.config/kglobalshortcutsrc "$home/.config/"
+		chown "$user:" "$home/.config/kglobalshortcutsrc"
+	fi
+	rm -rf "$home"/.cache/plasma* "$home"/.cache/ksycoca6* "$home"/.cache/kwin 2>/dev/null
+	chown -R "$user:" "$home/.config/orka-recovery-backup"
+	echo "=== $(date '+%F %T') desktop reset $user -> $backup" >> "$LOG"
+	msg "$(printf "$T_desktop_done" "$backup")"
+}
+
+nvidia_installed() {
+	dpkg-query -W -f '${Package} ${Status}\n' 'nvidia-*' 'libnvidia-*' 2>/dev/null | grep -q ' installed$'
+}
+
+do_nvidia() {
+	ask "$T_nvidia_q" || return
+	console_begin "$T_nvidia"
+	local rc=0
+	run sh "$NVIDIA" --remove "$L" || rc=1
+	make_initrd || rc=1
+	console_end $rc
+}
+
+UNLOCKED=""
+needs_password() { # TERMINAL, CHANGE albo RESET
+	local v
+	[ -n "$ORKA_CHROOT" ] && return 1
+	v="$(sed -n "s/^PASSWORD_$1=//p" "$CONF" 2>/dev/null | tail -n 1)"
+	[ -z "$v" ] && grep -qx 'ALLOW_ADMIN=yes' "$CONF" 2>/dev/null && v=no
+	[ "$v" != no ]
+}
+has_password() { case "$(getent shadow "$1" | cut -d: -f2)" in '$'*) return 0 ;; esac; return 1; }
+admins() { # konta, które mogą używać sudo, i root, jeśli ma hasło
+	local a
+	for a in $(getent group sudo | cut -d: -f4 | tr ',' ' ') root; do
+		has_password "$a" && echo "$a"
+	done
+}
+good_password() { # konto, hasło
+	printf '%s\n%s' "$(getent shadow "$1" | cut -d: -f2)" "$2" | perl -e '
+		my $h = <STDIN>; chomp $h; local $/; my $p = <STDIN>; $p = "" unless defined $p;
+		my $c = crypt($p, $h);
+		exit(defined $c && length $h && $c eq $h ? 0 : 1);'
+}
+unlock() { # TERMINAL|CHANGE|RESET [konto, którego to dotyczy]
+	local boss who a pw
+	needs_password "$1" || return 0
+	[ -n "$UNLOCKED" ] && return 0
+	boss="$(admins)"
+	who="$boss"
+	if [ -n "$2" ] && has_password "$2"; then
+		who="$(printf '%s\n%s\n' "$2" "$boss" | awk 'NF && !seen[$0]++')"
+	fi
+	if [ -z "$who" ]; then
+		msg "$T_pw_none"
+		return 1
+	fi
+	while :; do
+		pw="$(wt --title "OrkaLinux Recovery" --passwordbox "$(printf "$T_pw" "$(echo $who | sed 's/ / \/ /g')")" 11 72)" || return 1
+		for a in $who; do
+			good_password "$a" "$pw" || continue
+			printf '%s\n' "$boss" | grep -qxF -- "$a" && UNLOCKED=1
+			return 0
+		done
+		sleep 2
+		msg "$T_pw_bad"
+	done
+}
+
+do_password() {
+	local user
+	user="$(pick_user)" || return
+	unlock CHANGE "$user" || return
+	clear
+	printf '\033[1;44;97m %-78s\033[0m\n\n' "$T_back"
+	passwd "$user"
+	printf '\n%s' "$T_enter"
+	read -r _
+}
+
+do_shell() {
+	unlock TERMINAL || return
+	clear
+	printf '\033[1;44;97m %-78s\033[0m\n\n%s\n\n' "$T_back" "$T_shell_hint"
+	bash -l
+}
+
+RESET=/usr/sbin/orkalinux-reset
+RESET_RUNNING=/var/lib/orkalinux/reset-running
+[ -r /usr/share/orkalinux/reset-texts ] && . /usr/share/orkalinux/reset-texts && reset_texts "$L"
+reset_here() { [ -z "$ORKA_CHROOT" ] && [ -x "$RESET" ] && [ -n "$T_reset" ]; }
+
+do_reset() {
+	local text="$T_reset_q" ERASE=no
+	unlock RESET || return
+	[ -s /var/lib/orkalinux/packages ] || text="$text\n\n$T_reset_apt"
+	reset_ask "$text" || return
+	[ "$ERASE" = yes ] && run_reset system --erase || run_reset system
+}
+
+run_reset() { # system [--erase] | resume
+	local text="$T_reset_done"
+	console_begin "$T_reset_work"
+	if ! run "$RESET" "$@"; then
+		msg "$(printf "$T_reset_fail" "$LOG")"
+		return
+	fi
+	lsblk -nspo FSTYPE "$(findmnt -no SOURCE / | sed 's/\[.*//')" 2>/dev/null | grep -q crypto_LUKS && text="$text\n\n$T_reset_disk"
+	wt --title "OrkaLinux Recovery" --msgbox "$text" 18 74
+	power reboot
+}
+
+clear
+
+[ -e "$RESET_RUNNING" ] && [ -z "$ORKA_CHROOT" ] && [ -x "$RESET" ] && run_reset resume
+
+PENDING=/var/lib/orkalinux/restore-pending
+if [ -s "$PENDING" ]; then
+	pending="$(head -n 1 "$PENDING")"
+	rm -f "$PENDING"
+	case "$pending" in
+		[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_[0-9][0-9]-[0-9][0-9]-[0-9][0-9]) run_restore "$pending" ;;
+	esac
+fi
+
+while true; do
+	items=(
+		restore "$T_restore"
+		packages "$T_packages"
+		apps "$T_apps"
+		boot "$T_boot"
+		space "$T_space"
+		desktop "$T_desktop"
+	)
+	nvidia_installed && items+=(nvidia "$T_nvidia")
+	items+=(password "$T_password")
+	[ -n "$WIFI" ] && items+=(wifi "$(wifi_label)")
+	items+=(shell "$T_shell")
+	reset_here && items+=(reset "$T_reset")
+	[ -z "$ORKA_NOSYSTEMD$ORKA_CHROOT" ] && items+=(continue "$T_continue")
+	[ -n "$ORKA_CHROOT" ] && items+=(back "$T_cancel")
+	items+=(
+		reboot "$T_reboot"
+		poweroff "$T_poweroff"
+	)
+	prompt="$T_menu"
+	default=restore
+	if kernel_gone; then
+		prompt="$(printf '%s\n\n%s' "$T_kernel_gone" "$T_menu")"
+		default=kernel
+		items=(kernel "$T_kernel" "${items[@]}")
+	else
+		items=("${items[@]:0:8}" kernel "$T_kernel" "${items[@]:8}")
+	fi
+	w=78
+	for ((i = 1; i < ${#items[@]}; i += 2)); do
+		[ $((${#items[i]} + 12)) -gt "$w" ] && w=$((${#items[i]} + 12))
+	done
+	cols="$(tput cols 2>/dev/null || echo 80)"
+	rows="$(tput lines 2>/dev/null || echo 25)"
+	[ "$w" -gt $((cols - 4)) ] && w=$((cols - 4))
+	n=$((${#items[@]} / 2))
+	h=$((n + 9))
+	[ "$prompt" != "$T_menu" ] && h=$((h + 4))
+	[ "$h" -gt $((rows - 2)) ] && h=$((rows - 2))
+	choice="$(wt --title "OrkaLinux Recovery" --notags --nocancel --default-item "$default" \
+		--menu "$prompt" "$h" "$w" "$n" "${items[@]}")" || continue
+	case "$choice" in
+		restore) do_restore ;;
+		packages) do_packages ;;
+		boot) do_boot ;;
+		kernel) do_kernel ;;
+		apps) do_apps ;;
+		space) do_space ;;
+		desktop) do_desktop ;;
+		nvidia) do_nvidia ;;
+		password) do_password ;;
+		wifi) do_wifi ;;
+		shell) do_shell ;;
+		reset) reset_here && do_reset ;;
+		continue)
+			if no_modules; then
+				msg "$T_kernel_gone"
+				continue
+			fi
+			rm -f /run/systemd/system/emergency.service /run/systemd/system/emergency.target
+			systemctl daemon-reload
+			clear
+			systemctl --no-block isolate graphical.target
+			exit 0
+			;;
+		back) clear; exit 0 ;;
+		reboot) power reboot ;;
+		poweroff) power poweroff ;;
+	esac
+done

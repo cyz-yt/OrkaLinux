@@ -1,0 +1,10 @@
+[Unit]
+Description=OrkaLinux quiet console after login screen
+After=sddm.service
+PartOf=sddm.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/orkalinux-console hide
+ExecStop=/usr/sbin/orkalinux-console show

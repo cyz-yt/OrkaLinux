@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "_inc0gnit0"
+            }
+        ],
+        "Id": "OrkaLinux-Aurora",
+        "Name": "Aurora OrkaLinux"
+    },
+    "KPackageStructure": "Wallpaper/Images"
+}

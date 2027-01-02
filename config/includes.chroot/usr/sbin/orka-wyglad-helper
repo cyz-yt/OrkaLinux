@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+import configparser
+import glob
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+SDDM_CONF = "/etc/sddm.conf.d/orkalinux.conf"
+LOGIN = ("breeze", "orkalinux-tide", "orkalinux-trench", "orkalinux-wave", "orkalinux-terminal",
+         "orkalinux-glass", "orkalinux-side")
+SPLASH = ("org.orkalinux.desktop", "org.orkalinux.surfacing")
+BOOT = tuple(screen + color for screen in ("orkalinux-fill", "orkalinux-surfacing")
+             for color in ("", "-lagoon", "-coral", "-basalt"))
+SPLASH_FLAGS = ["quiet", "splash"]
+TEXT_LEVELS = {
+    "quiet": ["plymouth.enable=0", "quiet", "loglevel=3", "systemd.show_status=auto"],
+    "status": ["plymouth.enable=0", "quiet", "loglevel=3", "systemd.show_status=true"],
+    "all": ["plymouth.enable=0", "loglevel=7", "systemd.show_status=true",
+            "systemd.journald.forward_to_console=1", "systemd.journald.max_level_console=info"],
+}
+MANAGED = set(SPLASH_FLAGS).union(*TEXT_LEVELS.values())
+GRUB_BG = "/boot/grub/orkalinux-background.png"
+
+
+def die(msg, code=1):
+    print(msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def set_login(theme):
+    config = configparser.ConfigParser(interpolation=None)
+    config.optionxform = str
+    config.read(SDDM_CONF, encoding="utf-8")
+    if not config.has_section("Theme"):
+        config.add_section("Theme")
+    config["Theme"]["Current"] = theme
+    os.makedirs(os.path.dirname(SDDM_CONF), exist_ok=True)
+    with open(SDDM_CONF, "w", encoding="utf-8") as f:
+        config.write(f, space_around_delimiters=False)
+    main = configparser.ConfigParser(interpolation=None)
+    main.optionxform = str
+    try:
+        main.read("/etc/sddm.conf", encoding="utf-8")
+    except configparser.Error:
+        return
+    if main.has_option("Theme", "Current"):
+        main["Theme"]["Current"] = theme
+        with open("/etc/sddm.conf", "w", encoding="utf-8") as f:
+            main.write(f, space_around_delimiters=False)
+
+
+def save(path, text):
+    path = os.path.realpath(path)
+    new = path + ".orka-new"
+    with open(new, "w", encoding="utf-8") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    old = os.stat(path)
+    os.chmod(new, old.st_mode & 0o7777)
+    os.chown(new, old.st_uid, old.st_gid)
+    os.replace(new, path)
+
+
+def edit_flags(words, level):
+    words = [w for w in words if w not in MANAGED]
+    return words + (TEXT_LEVELS[level] if level else SPLASH_FLAGS)
+
+
+def set_text_boot(level, later=False):
+    """Start z ekranem startowym (quiet splash, level=None) albo tekstowy (plymouth.enable=0),
+    w tekstowym do tego ile pisze: quiet / status / all."""
+    grub = "/etc/default/grub"
+    if os.path.exists(grub):
+        with open(grub, encoding="utf-8") as f:
+            s = f.read()
+        found = list(re.finditer(r"""(?m)^GRUB_CMDLINE_LINUX_DEFAULT=(["'])(.*?)\1""", s))
+        if found:
+            m = found[-1]
+            new = " ".join(edit_flags(m.group(2).split(), level))
+            s = s[:m.start(2)] + new + s[m.end(2):]
+        else:
+            s += '\nGRUB_CMDLINE_LINUX_DEFAULT="%s"\n' % " ".join(edit_flags([], level))
+        save(grub, s)
+        if os.path.isdir("/boot/grub") and not later:
+            subprocess.run(["update-grub"])
+    cmd = "/etc/kernel/cmdline"
+    if os.path.exists(cmd) and os.path.isdir("/boot/efi/loader"):
+        with open(cmd, encoding="utf-8") as f:
+            words = f.read().split()
+        save(cmd, " ".join(edit_flags(words, level)) + "\n")
+        if later:
+            return
+        for kernel in sorted(os.listdir("/boot")):
+            if kernel.startswith("vmlinuz-"):
+                ver = kernel[len("vmlinuz-"):]
+                args = ["kernel-install", "add", ver, "/boot/" + kernel]
+                if os.path.exists("/boot/initrd.img-" + ver):
+                    args.append("/boot/initrd.img-" + ver)
+                subprocess.run(args)
+
+
+def set_splash(theme):
+    """Ekran ładowania po zalogowaniu. Musi iść do ustawień konta: przy pierwszym logowaniu
+    KDE wpisuje do ~/.config/kdedefaults ekran z motywu i on wygrywa z /etc/xdg."""
+    for home in ["/etc/skel"] + sorted(glob.glob("/home/*")):
+        conf = home + "/.config"
+        path = conf + "/ksplashrc"
+        if os.path.islink(conf) or os.path.islink(path) or not os.path.isdir(home):
+            continue
+        owner = os.stat(home)
+        if not os.path.isdir(conf):
+            os.mkdir(conf, 0o700 if home != "/etc/skel" else 0o755)
+            os.chown(conf, owner.st_uid, owner.st_gid)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("[KSplash]\nEngine=KSplashQML\nTheme=%s\n" % theme)
+        os.chown(path, owner.st_uid, owner.st_gid)
+
+
+def set_grub_bg(path):
+    """Własne tło menu GRUB-a. Obrazek przygotowuje program (PNG w rozmiarze ekranu),
+    tu tylko sprawdzam, czy to PNG, i kopiuję do /boot/grub. Rysuje go
+    /etc/grub.d/06_orkalinux-background, po tle z motywu (czarnym)."""
+    if not os.path.isdir("/boot/grub"):
+        die("Ten komputer startuje przez systemd-boot – on nie ma tła, tylko GRUB.", 3)
+    if path == "reset":
+        if os.path.exists(GRUB_BG):
+            os.remove(GRUB_BG)
+    else:
+        if not os.path.isfile(path) or os.path.getsize(path) > 30 * 1024 * 1024:
+            die("Nie ma takiego pliku albo jest za duży (max 30 MB).")
+        with open(path, "rb") as f:
+            if f.read(8) != b"\x89PNG\r\n\x1a\n":
+                die("To nie jest obrazek PNG.")
+        shutil.copyfile(path, GRUB_BG + ".new")
+        os.chmod(GRUB_BG + ".new", 0o644)
+        os.replace(GRUB_BG + ".new", GRUB_BG)
+    sys.exit(subprocess.run(["update-grub"]).returncode)
+
+
+def main():
+    if os.geteuid() != 0:
+        die("Uruchom przez pkexec albo sudo")
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    arg = sys.argv[2] if len(sys.argv) > 2 else ""
+    later = sys.argv[-1] == "later"
+    if cmd == "login" and arg in LOGIN:
+        set_login(arg)
+    elif cmd == "splash" and arg in SPLASH:
+        set_splash(arg)
+    elif cmd == "newlook":
+        set_login("orkalinux-tide")
+        code = subprocess.run(["plymouth-set-default-theme", "-R", "orkalinux-fill"]).returncode
+        set_text_boot(None)
+        sys.exit(code)
+    elif cmd == "boot" and arg == "text":
+        level = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] != "later" else "all"
+        if level not in TEXT_LEVELS:
+            die("Poziom: quiet, status albo all")
+        set_text_boot(level, later)
+    elif cmd == "boot" and arg in BOOT:
+        code = subprocess.run(["plymouth-set-default-theme"] + ([] if later else ["-R"]) + [arg]).returncode
+        set_text_boot(None, later)
+        sys.exit(code)
+    elif cmd == "grubbg" and arg:
+        set_grub_bg(arg)
+    else:
+        die("Użycie: orka-wyglad-helper login|boot|splash MOTYW, newlook, boot text POZIOM albo grubbg PLIK|reset")
+
+
+if __name__ == "__main__":
+    main()

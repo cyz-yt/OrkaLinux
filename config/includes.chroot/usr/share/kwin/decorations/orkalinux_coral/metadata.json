@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "KWin/Decoration",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "_inc0gnit0"
+            }
+        ],
+        "Description": "OrkaLinux window frame",
+        "Id": "orkalinux_coral",
+        "License": "GPL-3.0-or-later",
+        "Name": "OrkaLinux Coral",
+        "Version": "1",
+        "Website": "https://github.com/cyz-yt/OrkaLinux"
+    }
+}

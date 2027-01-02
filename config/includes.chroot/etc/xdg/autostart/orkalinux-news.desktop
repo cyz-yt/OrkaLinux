@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=OrkaLinux Hello (updates)
+Exec=/usr/share/orkalinux-hello/orkalinux-hello.py --check
+Icon=orka-hello
+NoDisplay=true
+X-KDE-autostart-after=panel

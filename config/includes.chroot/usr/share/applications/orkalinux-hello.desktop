@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=OrkaLinux Hello
+Comment=Welcome to OrkaLinux!
+Comment[pl]=Witaj w OrkaLinux!
+Comment[de]=Willkommen bei OrkaLinux!
+Comment[fr]=Bienvenue sur OrkaLinux !
+Comment[es]=¡Bienvenido a OrkaLinux!
+Comment[it]=Benvenuto in OrkaLinux!
+Comment[pt]=Bem-vindo ao OrkaLinux!
+Comment[uk]=Ласкаво просимо до OrkaLinux!
+Exec=/usr/share/orkalinux-hello/orkalinux-hello.py
+Icon=orka-hello
+StartupWMClass=orkalinux-hello
+Terminal=false
+Categories=System;

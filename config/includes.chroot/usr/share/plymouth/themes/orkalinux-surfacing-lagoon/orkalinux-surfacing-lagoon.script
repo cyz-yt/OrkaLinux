@@ -1,0 +1,177 @@
+
+Window.SetBackgroundTopColor(0.000, 0.022, 0.035);
+Window.SetBackgroundBottomColor(0.002, 0.184, 0.225);
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+
+scale = screen_h / 1080;
+if (scale > 1) scale = 1;
+if (scale < 0.6) scale = 0.6;
+
+fun load(name)
+{
+	img = Image(name);
+	return img.Scale(Math.Int(img.GetWidth() * scale), Math.Int(img.GetHeight() * scale));
+}
+
+waterline = Math.Int(screen_h * 0.593);
+logo_image = load("logo.png");
+mirror_image = load("reflection.png");
+line_image = load("line.png");
+glow_image = load("glow.png");
+logo_w = logo_image.GetWidth();
+logo_h = logo_image.GetHeight();
+mirror_w = mirror_image.GetWidth();
+mirror_h = mirror_image.GetHeight();
+line_w = line_image.GetWidth();
+line_h = line_image.GetHeight();
+text_y = waterline + 90 * scale;
+
+glow = Sprite(glow_image);
+glow.SetPosition(Math.Int(screen_w / 2 - glow_image.GetWidth() / 2), waterline - glow_image.GetHeight(), 1);
+logo = Sprite(logo_image);
+logo.SetX(Math.Int(screen_w / 2 - logo_w / 2));
+logo.SetZ(2);
+water = Sprite(Image("water.png").Scale(screen_w, screen_h - waterline));
+water.SetPosition(0, waterline, 3);
+mirror = Sprite();
+mirror.SetPosition(Math.Int(screen_w / 2 - mirror_w / 2), waterline, 4);
+line = Sprite();
+line.SetZ(5);
+
+steps = 65;
+tick = 0;
+closing = 0;
+shown = -1;
+if (Plymouth.GetMode() == "shutdown" || Plymouth.GetMode() == "reboot")
+{
+	closing = 1;
+	steps = 60;
+}
+
+fun draw_logo(t)
+{
+	gap = Math.Int((24 - (1 - t) * 240) * scale);
+	if (gap == global.shown) return;
+	global.shown = gap;
+	glow.SetOpacity(0.35 + 0.65 * t);
+	logo.SetY(waterline - gap - logo_h);
+	if (gap >= 0)
+	{
+		mirror.SetImage(mirror_image);
+		mirror.SetY(waterline + gap);
+	}
+	else if (mirror_h + gap > 1)
+	{
+		mirror.SetImage(mirror_image.Crop(0, 0 - gap, mirror_w, mirror_h + gap));
+		mirror.SetY(waterline);
+	}
+	else mirror.SetImage(NULL);
+	now_w = Math.Int(line_w * t);
+	if (now_w > 4)
+	{
+		line.SetImage(line_image.Scale(now_w, line_h));
+		line.SetX(Math.Int(screen_w / 2 - now_w / 2));
+		line.SetY(waterline - Math.Int(line_h / 2));
+	}
+	else line.SetImage(NULL);
+}
+if (closing) draw_logo(1);
+else draw_logo(0);
+
+fun refresh_callback()
+{
+	global.tick = global.tick + 1;
+	if (tick <= steps)
+	{
+		t = tick / steps;
+		t = t * t * (3 - 2 * t);
+		if (closing) t = 1 - t;
+		draw_logo(t);
+	}
+	else if (!closing)
+	{
+		line.SetOpacity(0.75 + 0.25 * Math.Cos((tick - steps) * 0.045));
+	}
+}
+
+Plymouth.SetRefreshFunction(refresh_callback);
+
+T_unlock = "Enter the password to unlock the disk";
+T_wrong = "Wrong password, try again";
+
+field_w = Math.Int(420 * scale);
+field_h = Math.Int(60 * scale);
+field_x = Math.Int(screen_w / 2 - field_w / 2);
+field_y = Math.Int(text_y + 46 * scale);
+font = "Sans " + Math.Int(9 + 6 * scale);
+font_dots = "Sans " + Math.Int(12 + 10 * scale);
+wrong = 0;
+
+fun contains(text, part)
+{
+	text = String(text);
+	size = String(part).Length();
+	for (i = 0; i + size <= text.Length(); i++)
+		if (text.SubString(i, i + size) == part) return 1;
+	return 0;
+}
+
+fun centered(image, y)
+{
+	sprite = Sprite(image);
+	sprite.SetPosition(Math.Int(screen_w / 2 - image.GetWidth() / 2), Math.Int(y), 10);
+	return sprite;
+}
+
+fun show_wrong()
+{
+	global.wrong_sprite = centered(Image.Text(T_wrong, 1, 0.42, 0.49, 1, font), field_y + field_h + 16 * scale);
+}
+
+fun display_password_callback(prompt, bullets)
+{
+	mirror.SetOpacity(0);
+	if (contains(prompt, "unlock disk")) prompt = T_unlock;
+	global.prompt_sprite = centered(Image.Text(prompt, 0.93, 0.93, 0.98, 1, font), text_y);
+	if (!global.field_image) global.field_image = Image("field.png").Scale(field_w, field_h);
+	global.field_sprite = Sprite(field_image);
+	global.field_sprite.SetPosition(field_x, field_y, 9);
+
+	if (bullets > 20) bullets = 20;
+	text = "";
+	for (i = 0; i < bullets; i++)
+		text = text + "•";
+	global.bullets_sprite = NULL;
+	if (bullets > 0)
+	{
+		image = Image.Text(text, 1, 1, 1, 1, font_dots);
+		global.bullets_sprite = centered(image, field_y + field_h / 2 - image.GetHeight() / 2);
+		global.wrong = 0;
+	}
+	if (wrong) show_wrong();
+	else global.wrong_sprite = NULL;
+}
+
+fun display_normal_callback()
+{
+	mirror.SetOpacity(1);
+	global.prompt_sprite = NULL;
+	global.field_sprite = NULL;
+	global.bullets_sprite = NULL;
+	global.wrong_sprite = NULL;
+}
+
+fun message_callback(text)
+{
+	if (contains(text, "bad password"))
+	{
+		global.wrong = 1;
+		show_wrong();
+	}
+}
+
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+Plymouth.SetMessageFunction(message_callback);

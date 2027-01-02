@@ -1,0 +1,9 @@
+{
+    "KPlugin": {
+        "Authors": [ { "Name": "_inc0gnit0" } ],
+        "Id": "OrkaLinux-Abyss",
+        "Name": "Abyss OrkaLinux",
+        "Name[pl]": "Głębia OrkaLinux"
+    },
+    "KPackageStructure": "Wallpaper/Images"
+}

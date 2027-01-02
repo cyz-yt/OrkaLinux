@@ -1,0 +1,126 @@
+#!/bin/sh
+set -u
+
+DIR=/run/orkalinux-installer
+NEW="$DIR/new"
+OLD="$DIR/old"
+PKG=orkalinux-installer
+SOURCE=/etc/apt/sources.list.d/orkalinux.sources
+SHARE=/usr/share/orkalinux
+STAMP="$SHARE/installer-version"   # dwie linie: wersja paczki i suma jej plików
+PART=/usr/lib/x86_64-linux-gnu/calamares/modules/partition/libcalamares_viewmodule_partition.so
+
+umask 022
+say() { echo "$1"; exit 0; }
+running() { pgrep -x calamares >/dev/null 2>&1; }
+
+apt_opts="-o Dir::Etc::sourcelist=$SOURCE -o Dir::Etc::sourceparts=- \
+	-o Dir::State::lists=$DIR/lists -o Dir::Cache=$DIR/cache \
+	-o Acquire::Languages=none -o Acquire::Retries=0 \
+	-o Acquire::http::Timeout=8 -o Acquire::https::Timeout=8 \
+	-o APT::Update::Error-Mode=any"
+
+check() {
+	[ -d /run/live/medium ] && [ -f "$SOURCE" ] || say none
+	running && say none
+	[ -n "$(ip -4 route show default 2>/dev/null; ip -6 route show default 2>/dev/null)" ] || say none
+	mkdir -p "$DIR"
+	exec 8>"$DIR/lock"
+	flock -n 8 || say none
+	[ -d "$OLD" ] && restore
+	[ -f "$DIR/applied" ] && say none
+
+	rm -rf "${DIR:?}/lists" "${DIR:?}/cache" "${DIR:?}/deb" "${NEW:?}" "${NEW:?}.part"
+	mkdir -p "$DIR/lists/partial" "$DIR/cache/archives/partial" "$DIR/deb"
+	chown _apt "$DIR/lists/partial" "$DIR/cache/archives/partial" "$DIR/deb" 2>/dev/null
+	timeout 30 apt-get $apt_opts update >/dev/null 2>&1 || say fail
+	info="$(apt-cache $apt_opts show "$PKG" 2>/dev/null)"
+	version="$(echo "$info" | sed -n 's/^Version: //p' | head -n 1)"
+	content="$(echo "$info" | sed -n 's/^Orka-Content: //p' | head -n 1)"
+	[ -n "$version" ] || say none
+
+	have="$(sed -n 1p "$STAMP" 2>/dev/null)"
+	[ -z "$have" ] || [ "${have%%.*}" = "${version%%.*}" ] || say none
+	dpkg --compare-versions "$version" gt "${have:-0}" || say none
+	[ -n "$content" ] && [ "$content" = "$(sed -n 2p "$STAMP" 2>/dev/null)" ] && say none
+
+	(cd "$DIR/deb" && timeout 90 apt-get $apt_opts download "$PKG" >/dev/null 2>&1) || say fail
+	dpkg-deb -x "$DIR"/deb/"$PKG"_*.deb "$NEW.part" 2>/dev/null || say fail
+	for f in etc/calamares/branding/orkalinux/branding.desc usr/bin/orka-install \
+		usr/share/orkalinux/installer-setup usr/share/orkalinux/calamares-partition.so; do
+		[ -s "$NEW.part/$f" ] || say fail
+	done
+	[ "$(cat "$NEW.part$SHARE/calamares-partition.version" 2>/dev/null)" = \
+		"$(dpkg-query -W -f '${Version}' calamares 2>/dev/null)" ] || say none
+	printf '%s\n%s\n' "$version" "$content" > "$DIR/version"
+	mv "$NEW.part" "$NEW"
+	say ready
+}
+
+put() { # SKĄD DOKĄD
+	mkdir -p "$(dirname "$2")" && cp -p "$1" "$2.orka-new" && mv -f "$2.orka-new" "$2"
+}
+
+restore() {
+	rm -rf /etc/calamares
+	cp -a "$OLD/etc/calamares" /etc/calamares
+	(cd "$OLD" && find . -type f ! -path './etc/calamares/*') | while read -r f; do
+		put "$OLD/${f#./}" "/${f#./}"
+	done
+	rm -f "$SHARE/calamares-partition.so" "$SHARE/calamares-partition.version"
+	rm -rf "${OLD:?}"
+}
+
+apply() {
+	[ -d "$NEW" ] && [ -s "$DIR/version" ] || exit 1
+	running && exit 1
+	exec 8>"$DIR/lock"
+	flock -w 10 8 || exit 1
+	trap '' HUP INT TERM PIPE
+
+	rm -rf "${OLD:?}.part"
+	mkdir -p "$OLD.part/etc"
+	cp -a /etc/calamares "$OLD.part/etc/" || exit 1
+	{
+		(cd "$NEW" && find usr -type f)
+		echo "${PART#/}"
+		echo usr/share/calamares/helpers/calamares-sources-final
+		echo "${STAMP#/}"
+	} | while read -r f; do
+		if [ -f "/$f" ]; then
+			mkdir -p "$OLD.part/$(dirname "$f")" && cp -a "/$f" "$OLD.part/$f" || exit 1
+		fi
+	done || exit 1
+	mv "$OLD.part" "$OLD"
+
+	if (cd "$NEW" && find . -type f) | while read -r f; do
+		put "$NEW/${f#./}" "/${f#./}" || exit 1
+	done && sh "$SHARE/installer-setup" >"$DIR/setup.log" 2>&1 && put "$DIR/version" "$STAMP"; then
+		touch "$DIR/applied"
+		rm -rf "${OLD:?}"
+		exit 0
+	fi
+	restore
+	rm -rf "${NEW:?}"
+	exit 1
+}
+
+sync_target() {
+	target="${1%/}"
+	[ -f "$DIR/applied" ] && [ -d "$NEW/usr" ] || exit 0
+	[ -n "$target" ] && [ -d "$target/usr/share/orkalinux" ] || exit 1
+	(cd "$NEW" && find usr -type f ! -name 'calamares-partition.*') | while read -r f; do
+		put "$NEW/$f" "$target/$f" && case "$f" in
+			usr/share/orkalinux/calamares-*|usr/share/orkalinux/use-systemd-boot) chmod 755 "$target/$f" ;;
+		esac
+	done
+	exit 0
+}
+
+[ "$(id -u)" = 0 ] || exit 1
+case "${1:-}" in
+	check) check ;;
+	apply) apply ;;
+	sync) sync_target "${2:-}" ;;
+	*) echo "orkalinux-installer-update check|apply|sync FOLDER" >&2; exit 2 ;;
+esac

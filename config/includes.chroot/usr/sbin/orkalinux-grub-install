@@ -1,0 +1,9 @@
+#!/bin/sh
+[ -f /etc/default/grub ] && sed -i "s/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR='OrkaLinux'/" /etc/default/grub
+if grep -qw boot=live /proc/cmdline && grep -qw nomodeset /proc/cmdline && ! grep -qw nomodeset /etc/default/grub; then
+	sed -i "s/^GRUB_CMDLINE_LINUX_DEFAULT=[\"']/&nomodeset /" /etc/default/grub
+fi
+case " $* " in
+	*" --target=x86_64-efi "*) exec grub-install --force-extra-removable "$@" ;;
+esac
+exec grub-install "$@"

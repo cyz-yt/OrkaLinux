@@ -1,0 +1,143 @@
+#!/bin/sh
+set -e
+[ "$(id -u)" = 0 ] || { echo "Uruchom przez sudo" >&2; exit 1; }
+
+case "$1 $2" in
+	"firewall on")
+		ufw allow 1714:1764/udp comment "KDE Connect" >/dev/null
+		ufw allow 1714:1764/tcp comment "KDE Connect" >/dev/null
+		ufw --force enable
+		;;
+	"firewall off")
+		ufw disable
+		;;
+	"autoupdate on"|"autoupdate off")
+		[ "$2" = on ] && v=1 || v=0
+		printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "%s";\n' "$v" \
+			> /etc/apt/apt.conf.d/20auto-upgrades
+		echo "Unattended-Upgrade = $v"
+		;;
+	"orkaupdate on"|"orkaupdate off")
+		f=/etc/apt/apt.conf.d/52orkalinux-upgrades
+		if [ "$2" = on ]; then
+			printf 'Unattended-Upgrade::Origins-Pattern:: "origin=OrkaLinux";\n' > "$f"
+			printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' \
+				> /etc/apt/apt.conf.d/20auto-upgrades
+		else
+			printf '// wylaczone w Centrum OrkaLinux\n' > "$f"
+		fi
+		echo "OrkaLinux updates = $2"
+		;;
+	"gamegroup ")
+		[ -n "$SUDO_USER" ] && [ "$SUDO_USER" != root ] || { echo "Uruchom przez sudo" >&2; exit 1; }
+		getent group gamemode >/dev/null || groupadd --system gamemode
+		usermod -aG gamemode "$SUDO_USER"
+		echo "OK: $SUDO_USER -> gamemode"
+		;;
+	"dropport ")
+		for net in 192.168.0.0/16 10.0.0.0/8 172.16.0.0/12; do
+			ufw allow proto tcp from "$net" to any port 47800:47809 comment "Orka Drop"
+		done
+		mkdir -p /var/lib/orkalinux
+		touch /var/lib/orkalinux/drop-port
+		;;
+	"logs ")
+		dir="$(mktemp -d /tmp/orka-logs.XXXXXX)"
+		trap 'rm -rf "${dir:?}"' EXIT
+		out="$dir/orkalinux-logs"
+		mkdir "$out"
+		{
+			cat /etc/os-release
+			echo; uname -a; uptime
+			echo; cat /proc/cmdline
+			echo; lscpu 2>/dev/null | head -n 25
+			echo; lspci -nnk 2>/dev/null
+			echo; lsblk -o NAME,TYPE,FSTYPE,SIZE,FSUSED,MOUNTPOINTS
+			echo; df -h -x tmpfs -x devtmpfs
+			echo; free -h
+		} > "$out/system.txt" 2>&1
+		{ systemctl --failed --no-pager; echo; systemd-analyze blame --no-pager | head -n 20; echo; coredumpctl list --no-pager | tail -n 20; } > "$out/services.txt" 2>&1 || true
+		journalctl -b -p warning --no-pager 2>/dev/null | tail -n 4000 > "$out/journal-errors.txt" || true
+		journalctl -b --no-pager 2>/dev/null | tail -n 6000 > "$out/journal.txt" || true
+		journalctl -b -1 -p warning --no-pager 2>/dev/null | tail -n 2000 > "$out/journal-previous-boot.txt" || true
+		dpkg-query -W -f='${Package} ${Version} ${db:Status-Abbrev}\n' > "$out/packages.txt" 2>/dev/null || true
+		for f in /var/log/orka-recovery.log /var/log/orka-kopia.log /var/log/orka-reinstall.log /var/log/orka-first-run.log \
+			/var/log/apt/history.log /var/log/Xorg.0.log; do
+			[ -f "$f" ] && tail -c 400000 "$f" > "$out/$(basename "$f")"
+		done
+		tar -C "$dir" -czf - orkalinux-logs
+		;;
+	"rmkernel "?*)
+		shift
+		export LC_ALL=C
+		installed="$(dpkg-query -W -f='${db:Status-Abbrev} ${Package} ${Version}\n' 'linux-image-[0-9]*' |
+			sed -n 's/^ii  *linux-image-//p')"
+		newest=""
+		best=""
+		while read -r name ver; do
+			if [ -z "$best" ] || dpkg --compare-versions "$ver" gt "$best"; then
+				newest="$name"
+				best="$ver"
+			fi
+		done <<-EOF
+			$installed
+		EOF
+		pkgs=""
+		for v in "$@"; do
+			echo "$installed" | cut -d' ' -f1 | grep -qxF -e "$v" || { echo "There is no such kernel: $v" >&2; exit 1; }
+			if [ "$v" = "$(uname -r)" ] || [ "$v" = "$newest" ]; then
+				echo "This kernel is needed, it stays: $v" >&2
+				exit 1
+			fi
+			pkgs="$pkgs $(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' "linux-*-$v" | sed -n 's/^ii  *//p' | tr '\n' ' ')"
+			base="${v%-*}"
+			if [ "$(echo "$installed" | grep -cF "$base-")" = 1 ]; then
+				for p in "linux-headers-$base-common" "linux-kbuild-$base"; do
+					dpkg-query -W -f='${db:Status-Abbrev}' "$p" 2>/dev/null | grep -q '^ii' && pkgs="$pkgs $p"
+				done
+			fi
+		done
+		for p in $(apt-get -s purge $pkgs | sed -n 's/^\(Remv\|Purg\) \([^ :]*\).*/\2/p'); do
+			case " $pkgs " in
+				*" $p "*) ;;
+				*) echo "Removing this kernel would also remove $p, so nothing was removed." >&2; exit 1 ;;
+			esac
+		done
+		apt-get -o DPkg::Lock::Timeout=300 purge -y $pkgs
+		;;
+	"oldsystem ")
+		if [ -d /orkalinux-old ] && [ ! -L /orkalinux-old ]; then
+			rm -rf --one-file-system /orkalinux-old
+		fi
+		;;
+	"rec-terminal on"|"rec-terminal off"|"rec-change on"|"rec-change off"|"rec-reset on"|"rec-reset off")
+		f=/etc/orkalinux/recovery.conf
+		all=yes
+		grep -qsx 'ALLOW_ADMIN=yes' "$f" && all=no	# ustawienie z B3.1
+		new="# OrkaLinux Recovery: co pyta o haslo (ustawia Centrum OrkaLinux)"
+		for key in TERMINAL CHANGE RESET; do
+			v="$(sed -n "s/^PASSWORD_$key=//p" "$f" 2>/dev/null | tail -n 1)"
+			[ "rec-$(echo "$key" | tr 'A-Z' 'a-z')" = "$1" ] && { [ "$2" = on ] && v=no || v=yes; }
+			new="$new
+PASSWORD_$key=${v:-$all}"
+		done
+		mkdir -p /etc/orkalinux
+		echo "$new" > "$f"
+		tail -n 3 "$f"
+		;;
+	"recovery ")
+		if [ -f /boot/grub/grub.cfg ] && grep -q "'orkalinux-recovery'" /boot/grub/grub.cfg; then
+			grub-reboot orkalinux-recovery
+		elif [ -f /boot/efi/loader/entries/orkalinux-recovery.conf ]; then
+			bootctl set-oneshot orkalinux-recovery.conf
+		else
+			echo "Nie ma wpisu OrkaLinux Recovery w menu startowym" >&2
+			exit 1
+		fi
+		systemctl reboot
+		;;
+	*)
+		echo "Użycie: orka-centrum-helper firewall|autoupdate|orkaupdate|rec-terminal|rec-change|rec-reset on|off | gamegroup | dropport | logs | rmkernel WERSJA... | oldsystem | recovery" >&2
+		exit 1
+		;;
+esac

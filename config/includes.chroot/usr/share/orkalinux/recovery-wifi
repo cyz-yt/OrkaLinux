@@ -1,0 +1,329 @@
+
+wifi_texts() {
+	W_item="Connect to Wi-Fi"
+	W_item_on="Wi-Fi (connected: %s)"
+	W_scan="Looking for Wi-Fi networks..."
+	W_pick="Pick your Wi-Fi network:"
+	W_empty="No Wi-Fi network in range."
+	W_open="no password"
+	W_again="Search again"
+	W_other="Network with a hidden name"
+	W_name="Network name:"
+	W_pass="Password for %s:"
+	W_pass_empty="Password for %s (leave it empty if there is none):"
+	W_conn="Connecting to %s..."
+	W_ok="Connected to %s."
+	W_bad="I couldn't connect to %s. Check the password and try again."
+	W_short="A Wi-Fi password has 8 to 63 characters."
+	W_nocard="I can't find a working Wi-Fi card. Check the airplane mode key.\n\nA network cable works too, and so does a phone connected with a USB cable with internet sharing (tethering) turned on."
+	W_corp="%s asks for a user name (a company or school network). That doesn't work in Recovery.\n\nPick another network, or connect a phone with a USB cable and turn on internet sharing (tethering)."
+	case "$1" in
+	pl)
+		W_item="Połącz z Wi-Fi"
+		W_item_on="Wi-Fi (połączono: %s)"
+		W_scan="Szukam sieci Wi-Fi..."
+		W_pick="Wybierz swoją sieć Wi-Fi:"
+		W_empty="Brak sieci Wi-Fi w zasięgu."
+		W_open="bez hasła"
+		W_again="Szukaj jeszcze raz"
+		W_other="Sieć z ukrytą nazwą"
+		W_name="Nazwa sieci:"
+		W_pass="Hasło do %s:"
+		W_pass_empty="Hasło do %s (zostaw puste, jeśli go nie ma):"
+		W_conn="Łączę z %s..."
+		W_ok="Połączono z %s."
+		W_bad="Nie udało się połączyć z %s. Sprawdź hasło i spróbuj jeszcze raz."
+		W_short="Hasło do Wi-Fi ma od 8 do 63 znaków."
+		W_nocard="Nie widzę działającej karty Wi-Fi. Sprawdź klawisz trybu samolotowego.\n\nMożesz też podłączyć kabel sieciowy albo telefon kablem USB z włączonym udostępnianiem internetu (tethering)."
+		W_corp="%s pyta o nazwę użytkownika (sieć firmowa albo szkolna). W Recovery to nie działa.\n\nWybierz inną sieć albo podłącz telefon kablem USB i włącz udostępnianie internetu (tethering)."
+		;;
+	de)
+		W_item="Mit WLAN verbinden"
+		W_item_on="WLAN (verbunden: %s)"
+		W_scan="Suche nach WLAN-Netzen..."
+		W_pick="Wähle dein WLAN:"
+		W_empty="Kein WLAN in Reichweite."
+		W_open="ohne Passwort"
+		W_again="Noch einmal suchen"
+		W_other="Netz mit verstecktem Namen"
+		W_name="Name des Netzes:"
+		W_pass="Passwort für %s:"
+		W_pass_empty="Passwort für %s (leer lassen, wenn es keins gibt):"
+		W_conn="Verbinde mit %s..."
+		W_ok="Verbunden mit %s."
+		W_bad="Die Verbindung mit %s hat nicht geklappt. Prüfe das Passwort und versuche es noch einmal."
+		W_short="Ein WLAN-Passwort hat 8 bis 63 Zeichen."
+		W_nocard="Ich finde keine funktionierende WLAN-Karte. Prüfe die Flugmodus-Taste.\n\nEin Netzwerkkabel geht auch, oder ein Handy am USB-Kabel mit eingeschalteter Internetfreigabe (Tethering)."
+		W_corp="%s fragt nach einem Benutzernamen (Firmen- oder Schulnetz). Das geht in Recovery nicht.\n\nWähle ein anderes Netz oder schließe ein Handy per USB-Kabel an und schalte die Internetfreigabe (Tethering) ein."
+		;;
+	fr)
+		W_item="Se connecter au Wi-Fi"
+		W_item_on="Wi-Fi (connecté : %s)"
+		W_scan="Recherche des réseaux Wi-Fi..."
+		W_pick="Choisis ton réseau Wi-Fi :"
+		W_empty="Aucun réseau Wi-Fi à portée."
+		W_open="sans mot de passe"
+		W_again="Chercher encore"
+		W_other="Réseau avec un nom masqué"
+		W_name="Nom du réseau :"
+		W_pass="Mot de passe de %s :"
+		W_pass_empty="Mot de passe de %s (laisse vide s'il n'y en a pas) :"
+		W_conn="Connexion à %s..."
+		W_ok="Connecté à %s."
+		W_bad="Impossible de se connecter à %s. Vérifie le mot de passe et réessaie."
+		W_short="Un mot de passe Wi-Fi a entre 8 et 63 caractères."
+		W_nocard="Je ne trouve pas de carte Wi-Fi qui marche. Vérifie la touche du mode avion.\n\nUn câble réseau marche aussi, ou un téléphone branché en USB avec le partage de connexion activé."
+		W_corp="%s demande un nom d'utilisateur (réseau d'entreprise ou d'école). Ça ne marche pas dans Recovery.\n\nChoisis un autre réseau, ou branche un téléphone en USB et active le partage de connexion."
+		;;
+	es)
+		W_item="Conectar a una red Wi-Fi"
+		W_item_on="Wi-Fi (conectado: %s)"
+		W_scan="Buscando redes Wi-Fi..."
+		W_pick="Elige tu red Wi-Fi:"
+		W_empty="No hay ninguna red Wi-Fi al alcance."
+		W_open="sin contraseña"
+		W_again="Buscar otra vez"
+		W_other="Red con nombre oculto"
+		W_name="Nombre de la red:"
+		W_pass="Contraseña de %s:"
+		W_pass_empty="Contraseña de %s (déjala vacía si no tiene):"
+		W_conn="Conectando a %s..."
+		W_ok="Conectado a %s."
+		W_bad="No se pudo conectar a %s. Revisa la contraseña e inténtalo otra vez."
+		W_short="Una contraseña de Wi-Fi tiene entre 8 y 63 caracteres."
+		W_nocard="No encuentro una tarjeta Wi-Fi que funcione. Revisa la tecla del modo avión.\n\nTambién sirve un cable de red, o un teléfono conectado por USB con la conexión compartida activada."
+		W_corp="%s pide un nombre de usuario (red de empresa o de escuela). Eso no funciona en Recovery.\n\nElige otra red, o conecta un teléfono por USB y activa la conexión compartida."
+		;;
+	it)
+		W_item="Connettiti al Wi-Fi"
+		W_item_on="Wi-Fi (connesso: %s)"
+		W_scan="Cerco le reti Wi-Fi..."
+		W_pick="Scegli la tua rete Wi-Fi:"
+		W_empty="Nessuna rete Wi-Fi nel raggio."
+		W_open="senza password"
+		W_again="Cerca di nuovo"
+		W_other="Rete con nome nascosto"
+		W_name="Nome della rete:"
+		W_pass="Password di %s:"
+		W_pass_empty="Password di %s (lascia vuoto se non c'è):"
+		W_conn="Connessione a %s..."
+		W_ok="Connesso a %s."
+		W_bad="Non sono riuscito a connettermi a %s. Controlla la password e riprova."
+		W_short="Una password Wi-Fi ha da 8 a 63 caratteri."
+		W_nocard="Non trovo una scheda Wi-Fi funzionante. Controlla il tasto della modalità aereo.\n\nVa bene anche un cavo di rete, o un telefono collegato via USB con la condivisione di internet (tethering) attiva."
+		W_corp="%s chiede un nome utente (rete aziendale o scolastica). In Recovery non funziona.\n\nScegli un'altra rete, oppure collega un telefono via USB e attiva la condivisione di internet (tethering)."
+		;;
+	pt)
+		W_item="Conectar ao Wi-Fi"
+		W_item_on="Wi-Fi (conectado: %s)"
+		W_scan="Procurando redes Wi-Fi..."
+		W_pick="Escolha sua rede Wi-Fi:"
+		W_empty="Nenhuma rede Wi-Fi por perto."
+		W_open="sem senha"
+		W_again="Procurar de novo"
+		W_other="Rede com nome oculto"
+		W_name="Nome da rede:"
+		W_pass="Senha de %s:"
+		W_pass_empty="Senha de %s (deixe em branco se não houver):"
+		W_conn="Conectando a %s..."
+		W_ok="Conectado a %s."
+		W_bad="Não consegui conectar a %s. Confira a senha e tente de novo."
+		W_short="Uma senha de Wi-Fi tem de 8 a 63 caracteres."
+		W_nocard="Não encontrei uma placa de Wi-Fi funcionando. Confira a tecla do modo avião.\n\nUm cabo de rede também serve, ou um celular ligado por USB com o compartilhamento de internet (tethering) ativado."
+		W_corp="%s pede um nome de usuário (rede de empresa ou de escola). Isso não funciona no Recovery.\n\nEscolha outra rede, ou ligue um celular por USB e ative o compartilhamento de internet (tethering)."
+		;;
+	uk)
+		W_item="Підключитися до Wi-Fi"
+		W_item_on="Wi-Fi (підключено: %s)"
+		W_scan="Шукаю мережі Wi-Fi..."
+		W_pick="Виберіть свою мережу Wi-Fi:"
+		W_empty="Поблизу немає мереж Wi-Fi."
+		W_open="без пароля"
+		W_again="Шукати ще раз"
+		W_other="Мережа з прихованою назвою"
+		W_name="Назва мережі:"
+		W_pass="Пароль до %s:"
+		W_pass_empty="Пароль до %s (залиште порожнім, якщо його немає):"
+		W_conn="Підключаюся до %s..."
+		W_ok="Підключено до %s."
+		W_bad="Не вдалося підключитися до %s. Перевірте пароль і спробуйте ще раз."
+		W_short="Пароль до Wi-Fi має від 8 до 63 символів."
+		W_nocard="Не бачу робочої карти Wi-Fi. Перевірте клавішу режиму польоту.\n\nПідійде також мережевий кабель або телефон, під'єднаний через USB, з увімкненою роздачею інтернету."
+		W_corp="%s запитує ім'я користувача (мережа компанії або школи). У Recovery це не працює.\n\nВиберіть іншу мережу або під'єднайте телефон через USB і ввімкніть роздачу інтернету."
+		;;
+	esac
+}
+
+WIFI_PROFILE=/run/NetworkManager/system-connections/orka-recovery-wifi.nmconnection
+WIFI_UUID=6f726b61-7265-4c69-8e75-786f726b6131
+
+nm() { LC_ALL=C.UTF-8 nmcli "$@" 2>/dev/null; }
+
+net_start() {
+	if [ -n "$ORKA_NOSYSTEMD" ]; then
+		if ! pidof NetworkManager >/dev/null; then
+			mkdir -p /run/dbus
+			dbus-daemon --system --fork >/dev/null 2>&1
+			pidof wpa_supplicant >/dev/null || wpa_supplicant -u -B >/dev/null 2>&1
+			NetworkManager >/dev/null 2>&1
+		fi
+	elif [ -z "$ORKA_CHROOT" ]; then
+		systemctl start NetworkManager >/dev/null 2>&1
+	fi
+}
+
+net_up() { case "$(nm -t -f STATE general)" in connected*) return 0 ;; esac; return 1; }
+
+net_wait() {
+	local i
+	for i in $(seq 1 40); do
+		net_up && return 0
+		[ "$i" -ge 8 ] && ! nm -t -f STATE device | grep -q '^connecting' && return 1
+		sleep 1
+	done
+	return 1
+}
+
+wifi_now() { nm -t -f TYPE,STATE,CONNECTION device | sed -n 's/^wifi:connected:\(.*\)/\1/p' | sed 's/\\\(.\)/\1/g' | head -n 1; }
+
+wifi_label() {
+	local now
+	now="$(wifi_now)"
+	if [ -n "$now" ]; then printf "$W_item_on" "$now"; else printf '%s' "$W_item"; fi
+}
+
+wifi_card() {
+	local i state
+	nm radio wifi on
+	for i in $(seq 1 12); do
+		state="$(nm -t -f TYPE,STATE device | sed -n 's/^wifi://p' | head -n 1)"
+		case "$state" in
+			""|unavailable*) ;;
+			unmanaged*) return 1 ;;
+			*) return 0 ;;
+		esac
+		[ -z "$state" ] && [ "$i" -ge 5 ] && return 1
+		sleep 1
+	done
+	return 1
+}
+
+wifi_join() {
+	local rc bytes pw="$3"
+	nm connection delete uuid "$WIFI_UUID" >/dev/null
+	rm -f "$WIFI_PROFILE"
+	bytes="$(printf '%s' "$1" | od -An -v -tu1 | tr -s ' \n' ';' | sed 's/^;//')"
+	pw="${pw//\\/\\\\}"
+	case "$pw" in ' '*) pw="\\s${pw# }" ;; esac
+	mkdir -p "${WIFI_PROFILE%/*}"
+	(
+		umask 077
+		{
+			printf '[connection]\nid=%s\nuuid=%s\ntype=wifi\n\n[wifi]\nssid=%s\n' "${1//\\/\\\\}" "$WIFI_UUID" "${bytes%;};"
+			[ -n "$4" ] && echo "hidden=true"
+			case "$2" in
+				*WEP*) printf '\n[wifi-security]\nkey-mgmt=none\nwep-key0=%s\n' "$pw" ;;
+				*WPA1*|*WPA2*) printf '\n[wifi-security]\nkey-mgmt=wpa-psk\npsk=%s\n' "$pw" ;;
+				*WPA3*) printf '\n[wifi-security]\nkey-mgmt=sae\npsk=%s\n' "$pw" ;;
+				*OWE*) printf '\n[wifi-security]\nkey-mgmt=owe\n' ;;
+			esac
+			printf '\n[ipv4]\nmethod=auto\n\n[ipv6]\nmethod=auto\n'
+		} > "$WIFI_PROFILE"
+	)
+	nm connection load "$WIFI_PROFILE" >/dev/null
+	nm --wait 45 connection up uuid "$WIFI_UUID" >/dev/null
+	rc=$?
+	if [ "$rc" -ne 0 ]; then
+		nm connection delete uuid "$WIFI_UUID" >/dev/null
+		rm -f "$WIFI_PROFILE"
+	fi
+	return "$rc"
+}
+
+wifi_scan() {
+	local line use signal sec name text seen try
+	wt --infobox "$W_scan" 7 50
+	nm device wifi rescan
+	for try in 1 2 3 4 5 6 7 8 9 10; do
+		sleep 1
+		[ "$try" -lt 4 ] && continue
+		names=(); secs=(); items=(); seen=$'\n'
+		while IFS= read -r line; do
+			use="${line%%:*}"; line="${line#*:}"
+			signal="${line%%:*}"; line="${line#*:}"
+			sec="${line%%:*}"
+			name="$(printf '%s' "${line#*:}" | sed 's/\\\(.\)/\1/g')"
+			[ -z "$name" ] && continue
+			case "$seen" in *$'\n'"$name"$'\n'*) continue ;; esac
+			seen="$seen$name"$'\n'
+			text="$(printf '%3s%%  %s' "$signal" "$(printf '%s' "$name" | tr -d '[:cntrl:]')")"
+			[ -z "$sec" ] && text="$text  ($W_open)"
+			[ "$use" = '*' ] && text="$text  *"
+			items+=("${#names[@]}" "$text")
+			names+=("$name"); secs+=("$sec")
+			[ ${#names[@]} -ge 30 ] && break
+		done < <(nm -t -f IN-USE,SIGNAL,SECURITY,SSID device wifi list --rescan no)
+		[ ${#names[@]} -gt 0 ] && break
+	done
+	while read -rs -t 0.01 -n 100; do :; done
+	items+=(again "$W_again" other "$W_other")
+}
+
+wifi_connect() {
+	local name="$1" sec="$2" hidden="$3" pw="" text="$W_pass"
+	case "$sec" in *802.1X*)
+		wt --title "Wi-Fi" --msgbox "$(printf "$W_corp" "$name")" 14 72
+		return 1 ;;
+	esac
+	[ -n "$hidden" ] && text="$W_pass_empty"
+	while :; do
+		sec="$2"
+		case "$sec" in *WPA*|*WEP*)
+			pw="$(wt --title "Wi-Fi" --inputbox "$(printf "$text" "$name")" 10 70 -- "$pw")" || return 1
+			if [ -z "$pw" ] && [ -n "$hidden" ]; then
+				sec=""
+			elif [ "${sec#*WEP}" = "$sec" ] && { [ ${#pw} -lt 8 ] || [ ${#pw} -gt 64 ]; }; then
+				wt --title "Wi-Fi" --msgbox "$W_short" 9 60
+				continue
+			fi ;;
+		esac
+		wt --infobox "$(printf "$W_conn" "$name")" 7 60
+		wifi_join "$name" "$sec" "$pw" "$hidden" && return 0
+		wt --title "Wi-Fi" --msgbox "$(printf "$W_bad" "$name")" 10 70
+		[ -z "$2" ] && return 1
+	done
+}
+
+wifi_menu() {
+	local name pick text i h
+	local names secs items
+	net_start
+	wt --infobox "$W_scan" 7 50
+	if ! wifi_card; then
+		wt --msgbox "$W_nocard" 14 72
+		return 1
+	fi
+	wifi_scan
+	while :; do
+		text="$W_pick"
+		[ ${#names[@]} -eq 0 ] && text="$W_empty"
+		i=$((${#items[@]} / 2))
+		h="$(tput lines 2>/dev/null || echo 25)"
+		[ "$i" -gt $((h - 10)) ] && i=$((h - 10))
+		pick="$(wt --title "Wi-Fi" --notags --menu "$text" $((i + 8)) 72 "$i" "${items[@]}")" || return 1
+		case "$pick" in
+			again) wifi_scan ;;
+			other)
+				name="$(wt --title "Wi-Fi" --inputbox "$W_name" 10 70)" || continue
+				[ -n "$name" ] && wifi_connect "$name" WPA2 hidden && return 0
+				;;
+			*) wifi_connect "${names[pick]}" "${secs[pick]}" && return 0 ;;
+		esac
+	done
+}
+
+do_wifi() {
+	if wifi_menu; then
+		wt --title "Wi-Fi" --msgbox "$(printf "$W_ok" "$(wifi_now)")" 9 60
+	fi
+}

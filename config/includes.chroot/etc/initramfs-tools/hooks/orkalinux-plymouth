@@ -1,0 +1,29 @@
+#!/bin/sh
+PREREQ="plymouth"
+case "$1" in
+	prereqs) echo "$PREREQ"; exit 0 ;;
+esac
+
+start="$DESTDIR/scripts/init-premount/plymouth"
+if [ -f "$start" ]; then
+	sed -i '/^if \[ "\${SPLASH}" = "true" \]/i case " $(cat /proc/cmdline) " in *" nomodeset "*) SPLASH="false" ;; esac' "$start"
+fi
+
+script=
+for f in "$DESTDIR"/usr/share/plymouth/themes/orkalinux-*/orkalinux-*.script; do
+	[ -f "$f" ] && script="$f"
+done
+[ -n "$script" ] || exit 0
+
+lang="$(sed -n 's/^LANG="\{0,1\}\([a-z]*\).*/\1/p' /etc/default/locale /etc/locale.conf 2>/dev/null | head -n 1)"
+case "$lang" in
+	pl) unlock="Wpisz hasło, żeby odblokować dysk"; wrong="Złe hasło, spróbuj jeszcze raz" ;;
+	de) unlock="Gib das Passwort ein, um das Laufwerk zu entsperren"; wrong="Falsches Passwort, versuch es noch einmal" ;;
+	fr) unlock="Tape le mot de passe pour déverrouiller le disque"; wrong="Mauvais mot de passe, réessaie" ;;
+	es) unlock="Escribe la contraseña para desbloquear el disco"; wrong="Contraseña incorrecta, inténtalo otra vez" ;;
+	it) unlock="Scrivi la password per sbloccare il disco"; wrong="Password sbagliata, riprova" ;;
+	pt) unlock="Digite a senha para desbloquear o disco"; wrong="Senha errada, tente de novo" ;;
+	uk) unlock="Введіть пароль, щоб розблокувати диск"; wrong="Неправильний пароль, спробуйте ще раз" ;;
+	*) exit 0 ;;
+esac
+sed -i -e "s/^T_unlock = .*/T_unlock = \"$unlock\";/" -e "s/^T_wrong = .*/T_wrong = \"$wrong\";/" "$script"

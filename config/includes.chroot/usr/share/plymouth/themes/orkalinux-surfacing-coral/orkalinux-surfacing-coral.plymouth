@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=OrkaLinux Surfacing Coral
+Description=OrkaLinux logo that comes up out of the water while the computer starts
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/orkalinux-surfacing-coral
+ScriptFile=/usr/share/plymouth/themes/orkalinux-surfacing-coral/orkalinux-surfacing-coral.script

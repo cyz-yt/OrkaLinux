@@ -1,0 +1,12 @@
+#!/bin/sh
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in
+	prereqs) prereqs; exit 0 ;;
+esac
+
+if [ -d /sys/firmware/efi/efivars ]; then
+	modprobe -q efivarfs 2>/dev/null
+	mount -t efivarfs -o rw,nosuid,nodev,noexec,relatime efivarfs /sys/firmware/efi/efivars 2>/dev/null
+fi
+exit 0

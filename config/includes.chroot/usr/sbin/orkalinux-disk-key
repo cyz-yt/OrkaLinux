@@ -1,0 +1,143 @@
+#!/bin/bash
+KEY=/crypto_keyfile.bin
+OFF=/root/.orkalinux-old-disk-key
+TAB=/etc/crypttab
+
+uses_key() { [ -e "$KEY" ] && awk -v k="$KEY" '$1 !~ /^#/ && $3 == k { f = 1 } END { exit !f }' "$TAB" 2>/dev/null; }
+
+devices() {
+	local d
+	awk -v k="$KEY" '$1 !~ /^#/ && $3 == k { print $2 }' "$TAB" | while read -r d; do
+		case "$d" in
+			UUID=*) d="$(blkid -U "${d#UUID=}")" ;;
+		esac
+		[ -b "$d" ] && echo "$d"
+	done
+}
+
+ask_for_password() {
+	awk -v k="$KEY" '$1 !~ /^#/ && $3 == k {
+		n = split($4, o, ","); s = ""
+		for (i = 1; i <= n; i++) if (o[i] !~ /^keyscript=/) s = s (s == "" ? "" : ",") o[i]
+		print $1, $2, "none", (s == "" ? "luks" : s); next
+	} { print }' "$TAB" > "$TAB.new" && chmod 644 "$TAB.new" && mv -f "$TAB.new" "$TAB"
+}
+
+revoke() { # urządzenie plik
+	local slots
+	slots="$(cryptsetup luksDump "$1" | grep -cE '^Key Slot [0-9]+: ENABLED|^  [0-9]+: luks2')"
+	[ "$slots" -ge 2 ] || return 1
+	cryptsetup open --test-passphrase --key-file "$2" "$1" 2>/dev/null || return 0
+	cryptsetup -q luksRemoveKey "$1" "$2"
+}
+
+texts() {
+	T_intro="Your disk is encrypted, but the key to it was also saved on the EFI partition, which is not encrypted. Someone who has your computer could use it to open the disk.
+This removes the key. From now on the computer asks for the disk password when it starts."
+	T_pass="Disk password from the installation: "
+	T_bad="This password does not open the disk. Try again."
+	T_stop="Nothing was changed. Without the disk password the computer would not start anymore."
+	T_work="Password is right. Preparing startup without the key, don't turn off the computer..."
+	T_fail="Preparing startup failed, so the old settings are back. Nothing was changed."
+	T_left="The new startup files are ready, but the old key could not be removed from:"
+	T_ok="Done. The old key does not open the disk anymore. Remember the disk password, you will need it at every start."
+	case "$1" in
+		pl*)
+			T_intro="Twój dysk jest zaszyfrowany, ale klucz do niego zapisał się też na partycji EFI, która zaszyfrowana nie jest. Ktoś, kto ma twój komputer, mógłby nim otworzyć dysk.
+Ta naprawa usuwa klucz. Od teraz komputer zapyta przy starcie o hasło do dysku."
+			T_pass="Hasło do dysku z instalacji: "
+			T_bad="To hasło nie otwiera dysku. Spróbuj jeszcze raz."
+			T_stop="Nic nie zostało zmienione. Bez hasła do dysku komputer przestałby się uruchamiać."
+			T_work="Hasło się zgadza. Przygotowuję start bez klucza, nie wyłączaj komputera..."
+			T_fail="Nie udało się przygotować startu, więc wróciły stare ustawienia. Nic się nie zmieniło."
+			T_left="Nowe pliki startowe są gotowe, ale starego klucza nie udało się usunąć z:"
+			T_ok="Gotowe. Stary klucz już nie otwiera dysku. Zapamiętaj hasło do dysku, będzie potrzebne przy każdym starcie." ;;
+		de*)
+			T_intro="Dein Laufwerk ist verschlüsselt, aber der Schlüssel dazu liegt auch auf der EFI-Partition, und die ist nicht verschlüsselt. Wer deinen Computer hat, könnte damit das Laufwerk öffnen.
+Diese Reparatur entfernt den Schlüssel. Ab jetzt fragt der Computer beim Start nach dem Laufwerkspasswort."
+			T_pass="Laufwerkspasswort von der Installation: "
+			T_bad="Dieses Passwort öffnet das Laufwerk nicht. Versuch es noch einmal."
+			T_stop="Es wurde nichts geändert. Ohne das Laufwerkspasswort würde der Computer nicht mehr starten."
+			T_work="Das Passwort stimmt. Der Start ohne Schlüssel wird vorbereitet, schalte den Computer nicht aus..."
+			T_fail="Der Start konnte nicht vorbereitet werden, die alten Einstellungen sind zurück. Es wurde nichts geändert."
+			T_left="Die neuen Startdateien sind fertig, aber der alte Schlüssel ließ sich nicht entfernen von:"
+			T_ok="Fertig. Der alte Schlüssel öffnet das Laufwerk nicht mehr. Merk dir das Laufwerkspasswort, du brauchst es bei jedem Start." ;;
+		fr*)
+			T_intro="Ton disque est chiffré, mais sa clé a aussi été enregistrée sur la partition EFI, qui n'est pas chiffrée. Quelqu'un qui a ton ordinateur pourrait s'en servir pour ouvrir le disque.
+Cette réparation supprime la clé. L'ordinateur demandera désormais le mot de passe du disque au démarrage."
+			T_pass="Mot de passe du disque choisi à l'installation : "
+			T_bad="Ce mot de passe n'ouvre pas le disque. Réessaie."
+			T_stop="Rien n'a été modifié. Sans le mot de passe du disque, l'ordinateur ne démarrerait plus."
+			T_work="Le mot de passe est bon. Préparation du démarrage sans la clé, n'éteins pas l'ordinateur..."
+			T_fail="La préparation du démarrage a échoué, les anciens réglages sont de retour. Rien n'a été modifié."
+			T_left="Les nouveaux fichiers de démarrage sont prêts, mais l'ancienne clé n'a pas pu être supprimée de :"
+			T_ok="Terminé. L'ancienne clé n'ouvre plus le disque. Retiens le mot de passe du disque, il sera demandé à chaque démarrage." ;;
+	esac
+}
+
+key_in_initrd() {
+	local i
+	while read -r i; do
+		lsinitramfs "$i" 2>/dev/null | grep -q "^${KEY#/}\$" && return 0
+	done < <(find /boot -type f \( -name 'initrd*' -o -name 'initramfs*' \) ! -name '*.new')
+	return 1
+}
+
+undo() {
+	mv -f "$TAB.orka-old" "$TAB"
+	mv -f "$OFF" "$KEY"
+	update-initramfs -u -k all
+	echo; echo "$T_fail"
+	exit 1
+}
+
+case "$1" in
+check)
+	[ ! -d /boot/grub ] && [ -s /etc/kernel/cmdline ] && uses_key
+	;;
+setup)
+	uses_key || exit 0
+	mapfile -t devs < <(devices)
+	ask_for_password || exit 1
+	for d in "${devs[@]}"; do revoke "$d" "$KEY" || echo "Klucz został w $d" >&2; done
+	rm -f "$KEY"
+	;;
+fix)
+	[ "$(id -u)" = 0 ] || exit 1
+	texts "${2:-en}"
+	"$0" check || exit 0
+	mapfile -t devs < <(devices)
+	[ ${#devs[@]} -gt 0 ] || exit 1
+	printf '%s\n\n' "$T_intro"
+	good=no
+	for _ in 1 2 3; do
+		IFS= read -rs -p "$T_pass" pass; echo
+		good=yes
+		for d in "${devs[@]}"; do
+			printf '%s' "$pass" | cryptsetup open --test-passphrase --key-file - "$d" 2>/dev/null || good=no
+		done
+		[ "$good" = yes ] && break
+		echo "$T_bad"
+	done
+	unset pass
+	[ "$good" = yes ] || { echo "$T_stop"; exit 1; }
+	echo "$T_work"
+	cp -p "$TAB" "$TAB.orka-old" || exit 1
+	mv -f "$KEY" "$OFF" || exit 1
+	ask_for_password || undo
+	update-initramfs -u -k all || undo
+	key_in_initrd && undo
+	left=""
+	for d in "${devs[@]}"; do revoke "$d" "$OFF" || left="$left $d"; done
+	rm -f "$TAB.orka-old"
+	[ -z "$left" ] || { echo "$T_left$left"; exit 1; }
+	rm -f "$OFF"
+	echo; echo "$T_ok"
+	read -r -t 30 _
+	exit 0
+	;;
+*)
+	echo "orkalinux-disk-key check|setup|fix [en|pl|de|fr]" >&2
+	exit 2
+	;;
+esac

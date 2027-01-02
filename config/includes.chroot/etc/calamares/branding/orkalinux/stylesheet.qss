@@ -1,0 +1,255 @@
+
+QWidget {
+    background-color: #0f1120;
+    color: #eceefa;
+    selection-background-color: #4f58f0;
+    selection-color: #ffffff;
+}
+
+QLabel {
+    background: transparent;
+}
+
+QToolTip {
+    background-color: #1b1e36;
+    color: #eceefa;
+    border: 1px solid #3a4070;
+    padding: 4px;
+}
+
+QLineEdit, QComboBox, QSpinBox, QPlainTextEdit, QTextEdit, QTextBrowser {
+    background-color: #181b32;
+    border: 1px solid #2c3156;
+    border-radius: 8px;
+    padding: 6px 8px;
+    color: #eceefa;
+}
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus {
+    border: 1px solid #4f58f0;
+}
+QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {
+    color: #5a6088;
+}
+QComboBox {
+    combobox-popup: 0;
+}
+QComboBox::drop-down {
+    border: none;
+    width: 24px;
+}
+QComboBox QAbstractItemView {
+    background-color: #181b32;
+    border: 1px solid #2c3156;
+    selection-background-color: #4f58f0;
+    outline: none;
+}
+
+QPushButton, QToolButton {
+    background-color: transparent;
+    border: 1px solid #3a4070;
+    border-radius: 16px;
+    padding: 7px 20px;
+    color: #eceefa;
+}
+QPushButton:hover, QToolButton:hover {
+    background-color: #1f2340;
+}
+QPushButton:pressed, QToolButton:pressed {
+    background-color: #4f58f0;
+}
+QPushButton:disabled, QToolButton:disabled {
+    color: #5a6088;
+    border-color: #262a48;
+}
+
+QListView, QTreeView, QTableView, QListWidget, QTreeWidget {
+    background-color: #13152a;
+    alternate-background-color: #171a31;
+    border: 1px solid #262a48;
+    border-radius: 8px;
+    outline: none;
+}
+QListView::item, QTreeView::item {
+    padding: 4px;
+}
+QListView::item:selected, QTreeView::item:selected, QTableView::item:selected {
+    background-color: #4f58f0;
+    color: #ffffff;
+}
+QListView::item:hover, QTreeView::item:hover {
+    background-color: #20243f;
+}
+QHeaderView::section {
+    background-color: #181b32;
+    color: #a0a6c4;
+    border: none;
+    border-bottom: 1px solid #262a48;
+    padding: 4px 6px;
+}
+
+QCheckBox, QRadioButton {
+    background: transparent;
+    spacing: 8px;
+}
+QCheckBox::indicator, QRadioButton::indicator {
+    width: 16px;
+    height: 16px;
+    border: 2px solid #3a4070;
+    background-color: #13152a;
+}
+QCheckBox::indicator {
+    border-radius: 4px;
+}
+QRadioButton::indicator {
+    border-radius: 10px;
+}
+QCheckBox::indicator:checked, QRadioButton::indicator:checked {
+    background-color: #4f58f0;
+    border-color: #4f58f0;
+}
+
+QProgressBar {
+    background-color: #20243f;
+    border: none;
+    border-radius: 4px;
+    min-height: 8px;
+    max-height: 8px;
+    margin: 20px 58px 20px 24px;
+    text-align: right;
+    color: #a0a6c4;
+}
+QProgressBar::chunk {
+    background-color: #4f58f0;
+    border-radius: 4px;
+}
+
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+}
+QScrollBar:horizontal {
+    background: transparent;
+    height: 10px;
+}
+QScrollBar::handle {
+    background: #2c3156;
+    border-radius: 5px;
+    min-height: 24px;
+    min-width: 24px;
+}
+QScrollBar::handle:hover {
+    background: #3a4070;
+}
+QScrollBar::add-line, QScrollBar::sub-line,
+QScrollBar::add-page, QScrollBar::sub-page {
+    background: none;
+    border: none;
+    width: 0px;
+    height: 0px;
+}
+
+QGroupBox {
+    border: 1px solid #262a48;
+    border-radius: 8px;
+    margin-top: 12px;
+    padding-top: 8px;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 10px;
+    color: #a0a6c4;
+}
+
+QSplitter::handle {
+    background-color: #262a48;
+}
+
+QToolBar, QToolBar QToolButton {
+    background: transparent;
+    border: none;
+    margin: 0px;
+    padding: 0px;
+    min-width: 0px;
+    min-height: 0px;
+    max-width: 0px;
+    max-height: 0px;
+}
+QToolBar {
+    min-width: 18px;
+    max-width: 18px;
+}
+
+QLabel#exec-message {
+    max-height: 0px;
+    margin: 0px;
+    padding: 0px;
+    color: transparent;
+}
+
+#orkaTitle {
+    font-size: 18pt;
+    font-weight: bold;
+}
+#orkaSubtitle {
+    font-size: 10.5pt;
+    color: #a0a6c4;
+}
+ChoicePage QComboBox {
+    border-radius: 12px;
+    padding: 6px 14px;
+}
+OrkaCard {
+    background-color: #181b32;
+    border: 1px solid #2c3156;
+    border-radius: 14px;
+}
+OrkaCard:hover {
+    border-color: #4f58f0;
+}
+OrkaCard[selected="true"] {
+    border: 2px solid #4f58f0;
+}
+#orkaCardTitle {
+    font-size: 11pt;
+    font-weight: bold;
+}
+#orkaCardText {
+    color: #a0a6c4;
+}
+#bootInfoLabel, #deviceInfoLabel {
+    background-color: #181b32;
+    border: 1px solid #2c3156;
+    border-radius: 10px;
+    padding: 3px 10px;
+    color: #a0a6c4;
+}
+#orkaHint {
+    background-color: #2b2316;
+    border: 1px solid #ffb547;
+    border-radius: 14px;
+}
+#orkaHint QLabel {
+    background-color: transparent;
+}
+#orkaHintTitle {
+    font-size: 11pt;
+    font-weight: bold;
+}
+#orkaHintText {
+    color: #eceefa;
+}
+#orkaPreview {
+    background-color: #181b32;
+    border: 1px solid #2c3156;
+    border-radius: 14px;
+}
+#orkaPreview QWidget {
+    background-color: #181b32;
+}
+PartitionBarsView, PartitionLabelsView, PartitionSplitterWidget {
+    background-color: #181b32;
+    border: none;
+}
+PartitionPage PartitionBarsView, PartitionPage PartitionLabelsView {
+    background-color: #0f1120;
+}

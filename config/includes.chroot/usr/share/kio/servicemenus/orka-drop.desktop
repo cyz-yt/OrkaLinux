@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Service
+MimeType=all/allfiles;
+Actions=orkadrop;
+
+[Desktop Action orkadrop]
+Name=Send to phone (Orka Drop)
+Name[pl]=Wyślij na telefon (Orka Drop)
+Name[de]=Ans Handy senden (Orka Drop)
+Name[fr]=Envoyer au téléphone (Orka Drop)
+Name[es]=Enviar al teléfono (Orka Drop)
+Name[it]=Invia al telefono (Orka Drop)
+Name[pt]=Enviar para o celular (Orka Drop)
+Name[uk]=Надіслати на телефон (Orka Drop)
+Icon=orka-drop
+Exec=/usr/share/orka-drop/orka-drop.py %F

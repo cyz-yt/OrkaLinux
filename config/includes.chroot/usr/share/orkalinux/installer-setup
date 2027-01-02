@@ -1,0 +1,131 @@
+#!/bin/sh
+set -e
+
+conf=/etc/calamares/settings.conf
+orig=/usr/share/orkalinux/calamares-settings.debian
+[ -f "$orig" ] || cp "$conf" "$orig"
+cp "$orig" "$conf"
+
+chmod 755 /usr/share/orkalinux/calamares-sources-final /usr/sbin/orkalinux-grub-install \
+	/usr/sbin/orkalinux-installer-update
+sed -i 's/^branding:.*/branding: orkalinux/' "$conf"
+grep -q '^branding: orkalinux$' "$conf"
+
+if grep -q '^prompt-install:' "$conf"; then
+	sed -i 's/^prompt-install:.*/prompt-install: false/' "$conf"
+else
+	echo 'prompt-install: false' >> "$conf"
+fi
+grep -q '^prompt-install: false$' "$conf"
+
+for m in welcome locale keyboard users summary finished; do
+	sed -i "s/^  - $m\$/  - ${m}q/" "$conf"
+	grep -q "^  - ${m}q\$" "$conf"
+	if grep -q "^  - $m\$" "$conf"; then exit 1; fi
+	test -f "/etc/calamares/branding/orkalinux/${m}q.qml"
+done
+
+if ! grep -q 'packagechooserq@bootloader' "$conf"; then
+	sed -i '0,/^  - partition$/s//  - partition\n  - packagechooserq@bootloader/' "$conf"
+	sed -i 's/^  - bootloader$/  - bootloader\n  - contextualprocess@systemdboot/' "$conf"
+	cat >> "$conf" <<'EOF'
+
+instances:
+- id: bootloader
+  module: packagechooserq
+  config: packagechooserq-bootloader.conf
+- id: systemdboot
+  module: contextualprocess
+  config: contextualprocess-systemdboot.conf
+EOF
+fi
+test "$(grep -c 'packagechooserq@bootloader' "$conf")" = 1
+
+test "$(grep -c 'contextualprocess@systemdboot' "$conf")" = 1
+chmod 755 /usr/share/orkalinux/use-systemd-boot
+
+if ! grep -q 'shellprocess@orkaupdate' "$conf"; then
+	sed -i 's/^  - umount$/  - shellprocess@orkaupdate\n  - umount/' "$conf"
+	cat >> "$conf" <<'EOT'
+- id: orkaupdate
+  module: shellprocess
+  config: shellprocess-orkaupdate.conf
+EOT
+fi
+test "$(grep -c '^  - shellprocess@orkaupdate$' "$conf")" = 1
+chmod 755 /usr/share/orkalinux/calamares-online-update
+
+if ! grep -q 'shellprocess@firstrun' "$conf"; then
+	sed -i 's/^  - umount$/  - shellprocess@firstrun\n  - umount/' "$conf"
+	cat >> "$conf" <<'EOT'
+- id: firstrun
+  module: shellprocess
+  config: shellprocess-firstrun.conf
+EOT
+fi
+test "$(grep -c '^  - shellprocess@firstrun$' "$conf")" = 1
+
+if ! grep -q 'shellprocess@bootclean' "$conf"; then
+	sed -i 's/^- exec:$/- exec:\n  - shellprocess@bootbefore/' "$conf"
+	sed -i 's/^  - umount$/  - shellprocess@bootclean\n  - umount/' "$conf"
+	cat >> "$conf" <<'EOT'
+- id: bootbefore
+  module: shellprocess
+  config: shellprocess-bootbefore.conf
+- id: bootclean
+  module: shellprocess
+  config: shellprocess-bootclean.conf
+EOT
+fi
+test "$(grep -c '^  - shellprocess@bootbefore$' "$conf")" = 1
+test "$(grep -c '^  - shellprocess@bootclean$' "$conf")" = 1
+chmod 755 /usr/share/orkalinux/calamares-boot-entries
+
+if ! grep -q 'shellprocess@aptsources' "$conf"; then
+	for p in fastcopy:dpkg-unsafe-io usbsource:sources-media bootprep:bootloader-config fastcopyend:dpkg-unsafe-io-undo usbsourceend:sources-media-unmount aptsources:sources-final; do
+		grep -q "^  - ${p#*:}\$" "$conf"
+		sed -i "s/^  - ${p#*:}\$/  - shellprocess@${p%%:*}/" "$conf"
+		printf -- '- id: %s\n  module: shellprocess\n  config: shellprocess-%s.conf\n' "${p%%:*}" "${p%%:*}" >> "$conf"
+	done
+fi
+
+grep -q '^ *minLength: 1$' /etc/calamares/modules/usersq.conf
+
+helper=/usr/share/calamares/helpers/calamares-sources-final
+test -e "$helper"
+[ -e "$helper.debian" ] || dpkg-divert --quiet --local --rename --divert "$helper.debian" --add "$helper"
+install -m 755 /usr/share/orkalinux/calamares-sources-final "$helper"
+
+for f in /usr/share/applications/*calamares*.desktop; do
+	[ -f "$f" ] && sed -i 's/^Icon=.*/Icon=orka-install/' "$f"
+done
+
+part=/usr/lib/x86_64-linux-gnu/calamares/modules/partition/libcalamares_viewmodule_partition.so
+want="$(cat /usr/share/orkalinux/calamares-partition.version)"
+have="$(dpkg-query -W -f '${Version}' calamares)"
+if [ "$want" != "$have" ]; then
+	echo "Krok Dysk zbudowany dla Calamaresa $want, a tu jest $have: uruchom calamares-dysk/build.sh" >&2
+	exit 1
+fi
+test -f "$part"
+install -m 644 /usr/share/orkalinux/calamares-partition.so "$part"
+rm -f /usr/share/orkalinux/calamares-partition.so /usr/share/orkalinux/calamares-partition.version
+
+dark=/etc/calamares/branding/orkalinux
+light=/etc/calamares/branding/orkalinux-light
+rm -rf "$light"
+cp -a "$dark" "$light"
+sed -i \
+	-e 's/#0f1120/#F4F6FC/g' -e 's/#eceefa/#1B1F3B/g' -e 's/#1b1e36/#FFFFFF/g' \
+	-e 's/#3a4070/#C3C9E6/g' -e 's/#181b32/#FFFFFF/g' -e 's/#2c3156/#D3D8EE/g' \
+	-e 's/#5a6088/#8C92B4/g' -e 's/#1f2340/#E6E9FB/g' -e 's/#13152a/#FFFFFF/g' \
+	-e 's/#171a31/#F6F7FD/g' -e 's/#20243f/#ECEEFB/g' -e 's/#262a48/#E1E4F3/g' \
+	-e 's/#a0a6c4/#5A6088/g' -e 's/#1c1f38/#E1E4F3/g' -e 's/#8a90b8/#5A6088/g' \
+	-e 's/#1f2350/#E3E6FD/g' -e 's/#aab1ff/#4F58F0/g' -e 's/#fffffe/#12152E/g' \
+	-e 's/#2a1628/#FFEFF1/g' -e 's/#2b2316/#FFF6E3/g' -e 's/#ff6b7d/#D0324F/g' \
+	-e 's/#ffb547/#B97400/g' -e 's/#3ddc97/#12875A/g' \
+	$(ls "$light"/*.qml | grep -v /show.qml) "$light/stylesheet.qss" "$light/branding.desc"
+sed -i -e 's/^componentName:.*/componentName:  orkalinux-light/' \
+	-e 's/"orkalinux-logo-white.png"/"orkalinux-logo.png"/g' "$light/branding.desc"
+grep -q '^componentName:  orkalinux-light$' "$light/branding.desc"
+chmod 755 /usr/bin/orka-install

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Orka Game Booster
+Comment=Faster games, FPS on the screen, settings for each game
+Comment[pl]=Szybsze gry, FPS na ekranie i ustawienia dla każdej gry
+Comment[de]=Schnellere Spiele, FPS auf dem Bildschirm, Einstellungen für jedes Spiel
+Comment[fr]=Jeux plus rapides, FPS à l'écran, réglages pour chaque jeu
+Exec=/usr/share/orka-booster/orka-booster.py
+Icon=orka-booster
+StartupWMClass=orka-booster
+Terminal=false
+Categories=Game;Settings;
+Keywords=game;fps;boost;gamemode;mangohud;performance;gry;

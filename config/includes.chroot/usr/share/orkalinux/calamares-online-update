@@ -1,0 +1,40 @@
+#!/bin/sh
+root="$1"
+[ -n "$root" ] && [ "$root" != / ] && [ -x "$root/usr/bin/apt-get" ] || exit 0
+
+remember() {
+	mkdir -p "$root/var/lib/orkalinux"
+	chroot "$root" dpkg-query -W -f='${Package}\n' > "$root/var/lib/orkalinux/packages" 2>/dev/null
+}
+remember
+
+url="$(sed -n 's/^URIs: *//p' "$root/etc/apt/sources.list.d/orkalinux.sources" 2>/dev/null | head -n 1)"
+[ -n "$url" ] || exit 0
+curl -fsI -m 8 "$url/dists/stable/InRelease" >/dev/null 2>&1 || { echo "Brak internetu, pomijam"; exit 0; }
+
+conf="$root/etc/resolv.conf"
+had=""
+if [ -e "$conf" ] || [ -L "$conf" ]; then
+	mv "$conf" "$conf.orka" && had=1
+fi
+restore() {
+	rm -f "$conf"
+	[ -z "$had" ] || mv "$conf.orka" "$conf"
+}
+trap restore EXIT
+cat /etc/resolv.conf > "$conf"
+
+inroot() {
+	chroot "$root" env DEBIAN_FRONTEND=noninteractive LC_ALL=C "$@"
+}
+only="-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/orkalinux.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0"
+pkgs="$(inroot dpkg-query -W -f='${Package} ' 'orkalinux-*' 2>/dev/null)"
+[ -n "$pkgs" ] || exit 0
+
+timeout 60 chroot "$root" apt-get $only -q update || exit 0
+timeout 300 chroot "$root" apt-get $only -qy --no-install-recommends --only-upgrade --download-only install $pkgs || exit 0
+inroot apt-get $only -qy --no-install-recommends --only-upgrade --no-download install $pkgs ||
+	inroot dpkg --configure -a
+inroot apt-get clean
+remember
+exit 0

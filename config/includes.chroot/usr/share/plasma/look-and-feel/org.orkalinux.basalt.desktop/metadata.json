@@ -1,0 +1,21 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "_inc0gnit0"
+            }
+        ],
+        "Category": "",
+        "Description": "Dark OrkaLinux Basalt: graphite colours, square windows",
+        "Description[pl]": "Ciemny OrkaLinux Basalt: grafitowe kolory, kanciaste okna",
+        "Id": "org.orkalinux.basalt.desktop",
+        "License": "GPL-3.0-or-later",
+        "Name": "OrkaLinux Basalt Dark",
+        "Name[pl]": "OrkaLinux Basalt (ciemny)",
+        "Version": "1",
+        "Website": "https://github.com/cyz-yt/OrkaLinux"
+    },
+    "X-Plasma-APIVersion": "2",
+    "X-Plasma-MainScript": "defaults"
+}

@@ -1,0 +1,37 @@
+#!/bin/bash
+LIST=/run/orkalinux-partitions-before
+
+[ -d /sys/firmware/efi/efivars ] || exit 0
+command -v efibootmgr >/dev/null || exit 0
+
+parts() { lsblk -rno PARTUUID | tr 'A-Z' 'a-z' | grep . | sort -u; }
+
+case "$1" in
+before)
+	parts > "$LIST"
+	;;
+clean)
+	[ -n "$2" ] || exit 0
+	udevadm settle
+	now="$(parts)"
+	[ -n "$now" ] || exit 0
+	esp="$(findmnt -no PARTUUID "$2/boot/efi" | tr 'A-Z' 'a-z')"
+	LC_ALL=C efibootmgr | grep -E '^Boot[0-9A-Fa-f]{4}' | while read -r line; do
+		num="${line:4:4}"
+		uuid="$(sed -nE 's/.*HD\([0-9]+,GPT,([0-9A-Fa-f-]{36}),.*/\1/p' <<< "$line" | tr 'A-Z' 'a-z')"
+		[ -n "$uuid" ] || continue
+		dead=no
+		if ! grep -qx "$uuid" <<< "$now"; then
+			grep -qx "$uuid" "$LIST" 2>/dev/null && dead=yes
+		elif [ "$uuid" = "$esp" ]; then
+			file="$(grep -oiE '\\EFI\\[^)]*\.efi' <<< "$line" | head -n 1 | tr '\\' '/')"
+			[ -n "$file" ] && [ ! -e "$2/boot/efi$file" ] && dead=yes
+		fi
+		if [ "$dead" = yes ]; then
+			echo "Usuwam martwy wpis: $line"
+			efibootmgr -q -b "$num" -B
+		fi
+	done
+	;;
+esac
+exit 0

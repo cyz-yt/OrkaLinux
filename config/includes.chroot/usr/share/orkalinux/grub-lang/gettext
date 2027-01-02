@@ -1,0 +1,22 @@
+#!/bin/sh
+for text in "$@"; do :; done
+case "$(echo "$LANG" | cut -c1-2)" in
+	pl) set -- "Opcje zaawansowane: %s" "%s, jądro %s" "%s, jądro %s (%s)" "tryb awaryjny" "Uruchamianie Linuksa %s..." "Wczytywanie initramfs..." "(na %s)" ;;
+	de) set -- "Erweiterte Optionen für %s" "%s, mit Linux %s" "%s, mit Linux %s (%s)" "Wiederherstellungsmodus" "Linux %s wird geladen..." "Initramfs wird geladen..." "(auf %s)" ;;
+	fr) set -- "Options avancées pour %s" "%s, avec Linux %s" "%s, avec Linux %s (%s)" "mode de dépannage" "Chargement de Linux %s..." "Chargement de l’initramfs..." "(sur %s)" ;;
+	es) set -- "Opciones avanzadas para %s" "%s, con Linux %s" "%s, con Linux %s (%s)" "modo de recuperación" "Cargando Linux %s..." "Cargando initramfs..." "(en %s)" ;;
+	it) set -- "Opzioni avanzate per %s" "%s, con Linux %s" "%s, con Linux %s (%s)" "modalità di ripristino" "Caricamento di Linux %s..." "Caricamento di initramfs..." "(su %s)" ;;
+	pt) set -- "Opções avançadas para %s" "%s, com Linux %s" "%s, com Linux %s (%s)" "modo de recuperação" "Carregando Linux %s..." "Carregando initramfs..." "(em %s)" ;;
+	uk) set -- "Додаткові параметри для %s" "%s, з Linux %s" "%s, з Linux %s (%s)" "режим відновлення" "Завантаження Linux %s..." "Завантаження initramfs..." "(на %s)" ;;
+	*) exec /usr/bin/gettext "$text" ;;
+esac
+case "$text" in
+	"Advanced options for %s") printf '%s' "$1" ;;
+	"%s, with Linux %s") printf '%s' "$2" ;;
+	"%s, with Linux %s (%s)") printf '%s' "$3" ;;
+	"recovery mode") printf '%s' "$4" ;;
+	"Loading Linux %s ...") printf '%s' "$5" ;;
+	"Loading initial ramdisk ...") printf '%s' "$6" ;;
+	"(on %s)") printf '%s' "$7" ;;
+	*) exec /usr/bin/gettext "$text" ;;
+esac

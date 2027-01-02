@@ -1,0 +1,5 @@
+#!/bin/sh
+p=/usr/lib/libreoffice/program
+if [ -e $p/libvclplug_qt6lo.so ] && [ ! -e $p/libvclplug_kf6lo.so ]; then
+	echo SAL_USE_VCLPLUGIN=qt6
+fi

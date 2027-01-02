@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=OrkaLinux Surfacing Lagoon
+Description=OrkaLinux logo that comes up out of the water while the computer starts
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/orkalinux-surfacing-lagoon
+ScriptFile=/usr/share/plymouth/themes/orkalinux-surfacing-lagoon/orkalinux-surfacing-lagoon.script

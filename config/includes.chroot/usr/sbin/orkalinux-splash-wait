@@ -1,0 +1,9 @@
+#!/bin/sh
+pid="$(pidof -s plymouthd)" || exit 0
+kill -55 1
+grep -qs '^Theme=orkalinux-\(fill\|surfacing\)' /etc/plymouth/plymouthd.conf || exit 0
+start="$(sed 's/.*) //' "/proc/$pid/stat" | cut -d' ' -f20)"
+[ -n "$start" ] || exit 0
+left="$(awk -v s="$start" '{ l = 2.2 - ($1 - s / 100); if (l > 0 && l <= 2.2) printf "%.2f", l }' /proc/uptime)"
+[ -n "$left" ] && sleep "$left"
+exit 0

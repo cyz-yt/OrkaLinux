@@ -1,0 +1,74 @@
+#!/bin/sh
+set -e
+
+if [ ! -d /sys/firmware/efi ]; then
+	echo "Komputer bez UEFI – zostaje GRUB"
+	exit 0
+fi
+
+one="$(du -cLk /boot/vmlinuz-* /boot/initrd.img-* 2>/dev/null | awk 'END { print $1 }')"
+count="$(ls /boot/vmlinuz-* 2>/dev/null | wc -l)"
+[ "$count" -gt 0 ] && one=$((one / count))
+free="$(df -Pk /boot/efi | awk 'END { print $4 }')"
+if [ "$1" != force ] && [ "$free" -lt $((one * 3)) ]; then
+	echo "Na partycji EFI jest $((free / 1024)) MB, a trzeba $((one * 3 / 1024)) MB – zostaje GRUB"
+	exit 0
+fi
+
+/usr/sbin/orkalinux-disk-key setup
+
+root="$(awk '$1 !~ /^#/ && $2 == "/" { print $1; exit }' /etc/fstab)"
+opts="$(awk '$1 !~ /^#/ && $2 == "/" { print $4; exit }' /etc/fstab)"
+if [ -z "$root" ]; then
+	echo "Nie znalazłem / w /etc/fstab" >&2
+	exit 1
+fi
+cmdline="root=$root ro quiet splash"
+sub="$(echo "$opts" | tr ',' '\n' | grep '^subvol=' || true)"
+[ -n "$sub" ] && cmdline="$cmdline rootflags=$sub"
+if grep -qw boot=live /proc/cmdline && grep -qw nomodeset /proc/cmdline; then cmdline="$cmdline nomodeset"; fi
+mkdir -p /etc/kernel
+echo "$cmdline" > /etc/kernel/cmdline
+
+fw=/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed
+fwcopy=/boot/orkalinux-uefi-settings.efi
+if [ -f "$fw" ]; then cp "$fw" "$fwcopy"; fi
+
+DEBIAN_FRONTEND=noninteractive apt-get purge -y --allow-remove-essential grub-efi grub-efi-amd64 grub-efi-amd64-signed grub-efi-amd64-unsigned grub-efi-amd64-bin \
+	shim-signed shim-signed-common || true
+rm -rf /boot/efi/EFI/debian /boot/efi/EFI/orkalinux
+rm -f /boot/efi/EFI/BOOT/grubx64.efi /boot/efi/EFI/BOOT/mmx64.efi /boot/efi/EFI/BOOT/fbx64.efi /boot/efi/EFI/BOOT/BOOTX64.EFI
+
+debs=/usr/share/orkalinux/systemd-boot-debs
+rm -f "$debs"/shim*.deb "$debs"/mokutil*.deb
+if [ -d "$debs" ]; then dpkg --unpack "$debs"/*.deb; fi
+bootctl install --esp-path=/boot/efi
+dpkg --configure -a
+cat > /boot/efi/loader/loader.conf <<'CONF'
+timeout 3
+console-mode keep
+editor no
+CONF
+
+if [ -f "$fwcopy" ]; then
+	BOOT_ASCII=1
+	. /usr/share/orkalinux/boot-texts
+	mkdir -p /boot/efi/EFI/debian /boot/efi/EFI/orkalinux /boot/efi/loader/entries
+	cp "$fwcopy" /boot/efi/EFI/orkalinux/uefi-settings.efi
+	printf 'fwsetup\nexit\n' > /boot/efi/EFI/debian/grub.cfg
+	printf 'title      %s\nsort-key   zz-uefi\nefi        /EFI/orkalinux/uefi-settings.efi\n' "$T_uefi" \
+		> /boot/efi/loader/entries/orkalinux-uefi.conf
+	echo "auto-firmware no" >> /boot/efi/loader/loader.conf
+fi
+
+for kernel in /boot/vmlinuz-*; do
+	[ -e "$kernel" ] || continue
+	version="${kernel#/boot/vmlinuz-}"
+	if [ -e "/boot/initrd.img-$version" ]; then
+		kernel-install add "$version" "$kernel" "/boot/initrd.img-$version"
+	else
+		kernel-install add "$version" "$kernel"
+	fi
+done
+
+rm -rf /boot/grub "$debs" "$fwcopy"

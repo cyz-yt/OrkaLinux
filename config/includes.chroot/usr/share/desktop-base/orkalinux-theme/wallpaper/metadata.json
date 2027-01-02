@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "_inc0gnit0"
+            }
+        ],
+        "Id": "OrkaLinux-Trench",
+        "Name": "Trench OrkaLinux"
+    },
+    "KPackageStructure": "Wallpaper/Images"
+}

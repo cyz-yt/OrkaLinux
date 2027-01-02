@@ -1,0 +1,8 @@
+[Unit]
+Description=OrkaLinux: login screen in the same colours as the desktop
+
+[Path]
+PathChanged=%h/.config/kdeglobals
+
+[Install]
+WantedBy=graphical-session.target

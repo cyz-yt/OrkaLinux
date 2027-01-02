@@ -1,0 +1,13 @@
+[Unit]
+Description=Use the built-in graphics driver when the NVIDIA one does not load
+After=systemd-modules-load.service
+Before=display-manager.service
+ConditionPathExists=/etc/modprobe.d/orkalinux-nvidia.conf
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/orkalinux-nvidia-install --boot
+
+[Install]
+WantedBy=graphical.target

@@ -1,0 +1,367 @@
+#!/usr/bin/python3
+import glob
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+
+STATE = "/var/lib/orkalinux"
+MARKER = STATE + "/reset-running"
+FIRST = STATE + "/first-run"
+PACKAGES = STATE + "/packages"
+ERASE = ".orkalinux-erase"
+SYSTEM = {"bin", "sbin", "lib", "lib32", "lib64", "libx32", "usr", "etc", "var", "opt", "root", "srv", "boot", "dev", "proc",
+          "sys", "run", "tmp", "mnt", "media", "home", "lost+found", "efi", "crypto_keyfile.bin", "initrd.img", "initrd.img.old",
+          "vmlinuz", "vmlinuz.old", ".orkalinux-reinstall", ".orkalinux-reinstall.tmp"}
+DRIVERS = re.compile(r"^(linux-|firmware-|nvidia|libnvidia|grub|shim|systemd|cryptsetup|mokutil|broadcom|orkalinux|.*-dkms$|dkms$|.*microcode)")
+problems = []
+
+
+def say(text):
+    print(" \033[1;34m>\033[0m " + text, flush=True)
+
+
+def failed(what, why):
+    problems.append(what)
+    print(" \033[1;31m!\033[0m %s: %s" % (what, why), flush=True)
+
+
+def run(*cmd, quiet=False):
+    try:
+        return subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL if quiet else None,
+                              stderr=subprocess.STDOUT if not quiet else subprocess.DEVNULL).returncode
+    except OSError:
+        return 127
+
+
+def output(*cmd):
+    try:
+        return subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                              env=dict(os.environ, LC_ALL="C.UTF-8")).stdout
+    except OSError:
+        return ""
+
+
+def remove(path, dev, loud=False):
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        return
+    if loud and info.st_dev == dev:
+        say(path)
+    try:
+        if not stat.S_ISDIR(info.st_mode):
+            if info.st_dev == dev:
+                os.unlink(path)
+            return
+        if info.st_dev != dev:
+            if info.st_ino == 256 and not os.path.ismount(path):
+                run("btrfs", "subvolume", "delete", path, quiet=True)
+            return
+        with os.scandir(path) as entries:
+            names = [e.path for e in entries]
+        for name in names:
+            remove(name, dev)
+        os.rmdir(path)
+    except PermissionError:
+        run("chattr", "-i", "-a", path, quiet=True)
+        try:
+            os.unlink(path) if not stat.S_ISDIR(info.st_mode) else shutil.rmtree(path)
+        except OSError as e:
+            failed(path, e)
+    except OSError as e:
+        if not holds_mount(path):
+            failed(path, e)
+
+
+def holds_mount(path):
+    with open("/proc/self/mounts", encoding="utf-8", errors="replace") as f:
+        points = [line.split()[1].replace("\\040", " ") for line in f]
+    real = os.path.realpath(path)
+    return any(p == real or p.startswith(real + "/") for p in points)
+
+
+def empty(folder, keep=()):
+    try:
+        dev = os.stat(folder).st_dev
+        names = os.listdir(folder)
+    except OSError:
+        return
+    for name in sorted(names):
+        if name not in keep and not name.endswith(".usr-is-merged"):
+            remove(os.path.join(folder, name), dev, loud=True)
+
+
+def drop(*patterns):
+    for pattern in patterns:
+        paths = [p for p in sorted(glob.glob(pattern)) if "/systemd-private-" not in p]
+        if len(paths) > 3:
+            say(pattern)
+        for path in paths:
+            remove(path, os.lstat(os.path.dirname(path)).st_dev, loud=len(paths) <= 3)
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    folder = os.open(os.path.dirname(path), os.O_RDONLY)
+    os.fsync(folder)
+    os.close(folder)
+
+
+def swap_files(root):
+    found = set()
+    try:
+        with open(os.path.join(root, "etc/fstab"), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                part = line.split()
+                if len(part) > 2 and part[2] == "swap" and part[0].startswith("/"):
+                    found.add(part[0].strip("/").split("/")[0])
+    except OSError:
+        pass
+    return found
+
+
+def btrfs_points(root):
+    kind = output("findmnt", "-no", "FSTYPE,SOURCE", root).split()
+    if len(kind) < 2 or kind[0] != "btrfs":
+        return
+    place = tempfile.mkdtemp(prefix="orka-reset-", dir="/run")
+    if run("mount", "-o", "subvolid=5", kind[1].split("[")[0], place, quiet=True) == 0:
+        try:
+            for path in glob.glob(place + "/timeshift-btrfs/snapshots/*/*"):
+                if os.path.isdir(path) and os.stat(path).st_ino == 256:
+                    say(path.replace(place, ""))
+                    run("btrfs", "subvolume", "delete", path, quiet=True)
+            drop(place + "/timeshift-btrfs/snapshots/*", place + "/timeshift-btrfs/snapshots-*")
+        finally:
+            run("umount", place, quiet=True)
+    os.rmdir(place)
+
+
+def files(root):
+    empty(os.path.join(root, "home"), {"lost+found"})
+    btrfs_points(root)
+    for name in ("mnt", "media", "srv"):
+        empty(os.path.join(root, name))
+    keep = SYSTEM | swap_files(root)
+    empty(root, keep)
+    left = [n for n in os.listdir(os.path.join(root, "home"))
+            if n != "lost+found" and not holds_mount(os.path.join(root, "home", n))]
+    if left:
+        failed("home", ", ".join(left))
+
+
+def erase(root):
+    folder = os.path.join(root, ERASE)
+    dev = os.stat(root).st_dev
+    remove(folder, dev)
+    os.mkdir(folder, 0o700)
+    total = shutil.disk_usage(root).free
+    done = shown = 0
+    try:
+        for n in range(100000):
+            with open(os.path.join(folder, str(n)), "wb", buffering=0) as f:
+                for _ in range(128):
+                    done += f.write(os.urandom(16 * 1024 * 1024))
+                    if done - shown > 1e9:
+                        shown = done
+                        print("\r   %d / %d GB " % (done / 1e9, max(total, done) / 1e9), end="", flush=True)
+                os.fsync(f.fileno())
+    except OSError:
+        pass
+    print(flush=True)
+    os.sync()
+    remove(folder, dev)
+    os.sync()
+
+
+def disks(root):
+    home = os.path.join(root, "home")
+    if os.path.ismount(home):
+        source = [output("findmnt", "-no", "SOURCE", d).split("[")[0].strip() for d in (root, home)]
+        if source[0] != source[1]:
+            return [root, home]
+    return [root]
+
+
+def trim(root):
+    for folder in disks(root):
+        run("fstrim", folder, quiet=True)
+
+
+def people():
+    with open("/etc/passwd", encoding="utf-8", errors="surrogateescape") as f:
+        rows = [line.rstrip("\n").split(":") for line in f if line.count(":") >= 6]
+    return [r[0] for r in rows if r[2].isdigit() and 1000 <= int(r[2]) < 60000]
+
+
+def accounts():
+    for name in people():
+        say("userdel " + name)
+        run("userdel", "-f", name, quiet=True)
+    with open("/etc/group", encoding="utf-8", errors="surrogateescape") as f:
+        groups = [line.split(":") for line in f if line.count(":") >= 3]
+    for g in groups:
+        if g[2].isdigit() and 1000 <= int(g[2]) < 60000:
+            run("groupdel", "-f", g[0], quiet=True)
+    for name in people():
+        failed("userdel", name)
+    run("usermod", "-p", "!", "root", quiet=True)
+    for path in ["/etc/sddm.conf"] + glob.glob("/etc/sddm.conf.d/*.conf"):
+        try:
+            with open(path, encoding="utf-8") as f:
+                old = f.read()
+        except OSError:
+            continue
+        new = re.sub(r"(?m)^(User|Session|Relogin)=.*\n?", "", old)
+        if new != old:
+            write(path, new)
+
+
+def programs():
+    if shutil.which("flatpak"):
+        say("flatpak uninstall --all")
+        run("flatpak", "uninstall", "--system", "--all", "--noninteractive", "-y")
+    try:
+        with open(PACKAGES, encoding="utf-8") as f:
+            original = set(f.read().split())
+    except OSError:
+        return
+    if len(original) < 50:
+        return
+    extra = [p for p in output("apt-mark", "showmanual").split() if p not in original and not DRIVERS.match(p)]
+    if not extra:
+        return
+    say("apt: " + " ".join(extra))
+    run("dpkg", "--configure", "-a", quiet=True)
+    run("apt-mark", "auto", *extra, quiet=True)
+    for _ in range(4):
+        plan = set(re.findall(r"^(?:Remv|Purg) ([^ :]+)", output("apt-get", "-s", "--purge", "autoremove"), re.M))
+        keep = sorted(p for p in plan & original if not re.match(r"linux-(image|headers|kbuild)-", p))
+        if not keep:
+            break
+        run("apt-mark", "manual", *keep, quiet=True)
+    else:
+        run("apt-mark", "manual", *extra, quiet=True)
+        return failed("apt", " ".join(keep))
+    os.environ["DEBIAN_FRONTEND"] = "noninteractive"
+    if run("apt-get", "-y", "--purge", "autoremove") != 0:
+        failed("apt", "autoremove")
+
+
+def unowned(folder):
+    for path in sorted(glob.glob(folder + "/*")):
+        if subprocess.run(["dpkg", "-S", path], capture_output=True).returncode != 0:
+            remove(path, os.lstat(folder).st_dev, loud=True)
+
+
+def system():
+    accounts()
+    if shutil.which("timeshift"):
+        say("timeshift --delete-all")
+        run("timeshift", "--delete-all", "--scripted", quiet=True)
+    files("/")
+    programs()
+    empty("/root", {".bashrc", ".profile"})
+    drop("/etc/NetworkManager/system-connections/*", "/var/lib/NetworkManager/*", "/var/lib/bluetooth/*",
+         "/var/lib/AccountsService/icons/*", "/var/lib/AccountsService/users/*",
+         "/var/lib/sddm/*", "/var/lib/sddm/.[!.]*", "/var/lib/systemd/coredump/*", "/var/lib/systemd/linger/*",
+         "/var/spool/cron/crontabs/*", "/var/mail/*", "/var/spool/cups/[cd]*", "/etc/cups/printers.conf*", "/etc/cups/ppd/*",
+         "/etc/ssh/ssh_host_*", "/etc/orkalinux/recovery.conf", "/boot/grub/orkalinux-background.png",
+         "/etc/orkalinux/kopia-*", "/etc/timeshift/timeshift.json", "/etc/cron.d/timeshift-*",
+         STATE + "/restore-pending", STATE + "/upgraded-from",
+         "/etc/passwd-", "/etc/shadow-", "/etc/group-", "/etc/gshadow-", "/etc/subuid-", "/etc/subgid-",
+         "/var/backups/*", "/var/crash/*", "/var/tmp/*", "/var/tmp/.[!.]*", "/tmp/*", "/tmp/.[!.]*",
+         "/var/lib/samba/usershares/*", "/var/lib/samba/private/*", "/var/cache/fontconfig/*", "/var/lib/PackageKit/*")
+    if shutil.which("ufw"):
+        say("ufw reset")
+        run("ufw", "--force", "reset", quiet=True)
+        drop("/etc/ufw/*.rules.2*", STATE + "/firewall-done", STATE + "/drop-port")
+    unowned("/opt")
+    unowned("/etc/sudoers.d")
+    for folder, _dirs, names in os.walk("/usr/local"):
+        for name in names:
+            path = os.path.join(folder, name)
+            if subprocess.run(["dpkg", "-S", path], capture_output=True).returncode != 0:
+                remove(path, os.lstat("/usr/local").st_dev, loud=True)
+    run("apt-get", "clean", quiet=True)
+    write("/etc/hostname", "orkalinux\n")
+    try:
+        with open("/etc/hosts", encoding="utf-8") as f:
+            hosts = f.read()
+        write("/etc/hosts", re.sub(r"(?m)^127\.0\.1\.1\s.*$", "127.0.1.1\torkalinux", hosts))
+    except OSError:
+        pass
+    logs()
+
+
+def logs():
+    say("/var/log")
+    run("journalctl", "--rotate", quiet=True)
+    run("journalctl", "--vacuum-time=1s", quiet=True)
+    for folder, _dirs, names in os.walk("/var/log"):
+        for name in names:
+            path = os.path.join(folder, name)
+            try:
+                if re.search(r"\.(\d+|gz|xz|old|journal~)$", name) or "@" in name:
+                    os.unlink(path)
+                elif not name.endswith(".journal"):
+                    os.truncate(path, 0)
+            except OSError:
+                pass
+
+
+def whole(overwrite):
+    remove("/" + ERASE, os.stat("/").st_dev)
+    remove("/home/" + ERASE, os.stat("/home").st_dev)
+    system()
+    os.sync()
+    if overwrite:
+        for folder in disks("/"):
+            erase(folder)
+    trim("/")
+    if problems:
+        for what in problems:
+            print("nie usunięto: " + what, flush=True)
+        return
+    drop("/.orkalinux-reinstall", "/.orkalinux-reinstall.tmp")
+    os.unlink(MARKER)
+    os.sync()
+
+
+def main():
+    args = sys.argv[1:]
+    if os.geteuid() != 0 or not args:
+        sys.exit("orkalinux-reset system [--erase] | resume | files FOLDER | erase FOLDER")
+    if args[0] == "system":
+        write(FIRST, "")
+        write(MARKER, "erase\n" if "--erase" in args else "files\n")
+        whole("--erase" in args)
+    elif args[0] == "resume" and os.path.exists(MARKER):
+        with open(MARKER, encoding="utf-8") as f:
+            whole(f.read().strip() == "erase")
+    elif args[0] in ("files", "erase") and len(args) == 2:
+        root = os.path.realpath(args[1])
+        if root == "/" or not os.path.ismount(root):
+            sys.exit("to nie jest podpięty system: " + root)
+        if args[0] == "files":
+            files(root)
+        else:
+            for folder in disks(root):
+                erase(folder)
+        trim(root)
+        os.sync()
+    else:
+        sys.exit(2)
+    sys.exit(1 if problems else 0)
+
+
+if __name__ == "__main__":
+    main()

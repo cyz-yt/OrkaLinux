@@ -1,0 +1,1101 @@
+#!/bin/bash
+export TERM=linux
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+LOG=/var/log/orka-recovery.log
+WORK=/run/orka-recovery
+T=/tmp/calamares-root-orka
+HELPERS=/usr/share/calamares/helpers
+MEDIUM=/run/live/medium
+STATE=.orkalinux-reinstall  # w głównym katalogu dysku, patrz read_state
+mkdir -p "$WORK"
+dmesg -n 1 2>/dev/null
+
+export NEWT_COLORS='
+root=white,blue
+roottext=white,blue
+window=white,black
+border=brightblue,black
+shadow=black,black
+title=brightcyan,black
+textbox=white,black
+button=white,blue
+actbutton=blue,white
+compactbutton=white,black
+listbox=white,black
+actlistbox=white,blue
+actsellistbox=white,blue
+sellistbox=white,black
+entry=white,blue
+disentry=gray,black
+emptyscale=,black
+fullscale=,brightblue
+'
+case "$(tty)" in /dev/tty[0-9]*)
+	printf '\033]P%s' 00b0d26 1e05561 23fcf8e 3e0a94a 43a33c4 59b5de5 63fb6d6 7d5d8f0 \
+		85a5f8a 9ff6b78 A5ff0ae Bffd166 C7b83ff Dc792ff E8fd6ff Fffffff ;;
+esac
+
+. /usr/share/orkalinux/reset-texts
+. /usr/share/orkalinux/recovery-wifi
+
+texts() {
+	T_back="OrkaLinux Recovery (USB)  -  by _inc0gnit0"
+	T_ok="OK"; T_cancel="Back"; T_yes="Yes"; T_no="No"
+	T_search="Looking for OrkaLinux on your disks..."
+	T_menu="Found: %s\n\nWhat do you want to do?"
+	T_none="I can't find an installed OrkaLinux on this computer."
+	T_repair="Repair this system (Recovery menu)"
+	T_reinstall="Install OrkaLinux again, keep my files"
+	T_again="Search the disks again"
+	T_shell="Terminal (advanced)"
+	T_desktop="Start OrkaLinux from the USB drive"
+	T_reboot="Restart"
+	T_poweroff="Shut down"
+	T_pick="Which system?"
+	T_luks="The disk %s is encrypted. Enter its password to unlock it, or choose Back to skip it."
+	T_luks_bad="Wrong password, try again."
+	T_mount_bad="I can't open this disk. Details are in %s."
+	T_broken="This system is too damaged to start its Recovery menu. Choose \"Install OrkaLinux again, keep my files\"."
+	T_q="Install OrkaLinux again on %s?\n\nSTAYS: your files, accounts and passwords, Wi-Fi, language, Flathub apps.\nGOES: programs installed with apt, drivers such as NVIDIA and changed system settings.\n\nThe old system is moved to the folder /orkalinux-old, nothing is deleted. Back up important files first if you can."
+	T_q2="Last question: start now? It's best not to turn off the computer. If something interrupts it anyway, your files are safe: start Recovery from the USB stick again."
+	T_finish="Finish the installation"
+	T_undo="Go back to the old system"
+	T_int="Found: %s\n\nThe last installation was interrupted. Your files are safe. What do you want to do?"
+	T_undo_ok="The old system is back in its place. Take out the USB stick when the computer restarts."
+	T_undo_half="The old system is back in its place, but not everything was set up. Try \"%s\". The log is in %s."
+	T_swap="Putting the new system in place, this takes a moment..."
+	T_undoing="Bringing back the old system..."
+	T_space="Not enough free space: %s GB is needed, %s GB is free."
+	T_split="This system keeps %s on a separate partition. Installing it again is not supported here, use the normal installer."
+	T_users="I can't find any user accounts in this system, so there would be nobody to log in. Nothing was changed."
+	T_copy="Installing OrkaLinux..."
+	T_conf="Restoring accounts and settings, setting up startup. This takes a few minutes, details are below."
+	T_done="Done! OrkaLinux is installed again and your files are where they were.\n\nThe old system is in %s. When everything works, you can delete it in OrkaLinux Center > Cleanup.\n\nRemove the USB drive after the computer restarts."
+	T_undone="It didn't work, so I put the old system back. Details are in %s."
+	T_half="OrkaLinux is copied, but not everything was set up. Choose \"Finish the installation\" to try again. Your old system is in %s, the log is in %s."
+	T_hint="Your system is in $T. Type exit to go back."
+	T_upgrade="Upgrade to OrkaLinux %s, keep my files"
+	T_q_up="Your system is %s and this USB drive has %s, so this is an upgrade.\n\n"
+	T_q_old="Careful: your system is %s and this USB drive has the older %s. Better make a USB drive with the newer version.\n\n"
+	case "$1" in
+	pl)
+		T_cancel="Wstecz"; T_yes="Tak"; T_no="Nie"
+		T_search="Szukam OrkaLinux na dyskach..."
+		T_menu="Znaleziony system: %s\n\nCo chcesz zrobić?"
+		T_none="Nie widzę zainstalowanego OrkaLinux na tym komputerze."
+		T_repair="Napraw ten system (menu Recovery)"
+		T_reinstall="Zainstaluj OrkaLinux ponownie, zachowaj moje pliki"
+		T_again="Przeszukaj dyski jeszcze raz"
+		T_shell="Terminal (dla zaawansowanych)"
+		T_desktop="Uruchom OrkaLinux z pendrive'a"
+		T_reboot="Uruchom ponownie"
+		T_poweroff="Wyłącz komputer"
+		T_pick="Który system?"
+		T_luks="Dysk %s jest zaszyfrowany. Wpisz jego hasło, żeby go odblokować, albo wybierz Wstecz, żeby go pominąć."
+		T_luks_bad="Złe hasło, spróbuj jeszcze raz."
+		T_mount_bad="Nie mogę otworzyć tego dysku. Szczegóły są w %s."
+		T_broken="Ten system jest zbyt uszkodzony, żeby uruchomić jego menu Recovery. Wybierz \"Zainstaluj OrkaLinux ponownie, zachowaj moje pliki\"."
+		T_q="Zainstalować OrkaLinux ponownie na %s?\n\nZOSTAJE: twoje pliki, konta i hasła, Wi-Fi, język, programy z Flathuba.\nZNIKA: programy zainstalowane przez apt, sterowniki (np. NVIDIA) i zmienione ustawienia systemu.\n\nStary system trafi do folderu /orkalinux-old, nic nie jest usuwane. Jeśli możesz, najpierw skopiuj ważne pliki."
+		T_q2="Ostatnie pytanie: zaczynamy? Lepiej nie wyłączaj komputera. Jak coś to jednak przerwie, twoje pliki są bezpieczne: włącz Recovery z pendrive'a jeszcze raz."
+		T_finish="Dokończ instalację"
+		T_undo="Wróć do starego systemu"
+		T_int="Znaleziony system: %s\n\nOstatnia instalacja została przerwana. Twoje pliki są bezpieczne. Co chcesz zrobić?"
+		T_undo_ok="Stary system wrócił na miejsce. Wyjmij pendrive'a, gdy komputer się zrestartuje."
+		T_undo_half="Stary system wrócił na miejsce, ale nie wszystko się ustawiło. Spróbuj \"%s\". Log jest w %s."
+		T_swap="Wstawiam nowy system na miejsce, to chwila..."
+		T_undoing="Przywracam stary system..."
+		T_space="Za mało wolnego miejsca: potrzeba %s GB, wolne jest %s GB."
+		T_split="Ten system ma %s na osobnej partycji. Takiego nie zainstaluję tu ponownie, użyj zwykłego instalatora."
+		T_users="Nie widzę w tym systemie żadnych kont użytkowników, więc nie byłoby się jak zalogować. Nic nie zostało zmienione."
+		T_copy="Instaluję OrkaLinux..."
+		T_conf="Przywracam konta i ustawienia, ustawiam uruchamianie. To potrwa kilka minut, szczegóły są niżej."
+		T_done="Gotowe! OrkaLinux jest zainstalowany od nowa, a twoje pliki są tam, gdzie były.\n\nStary system leży w %s. Jak wszystko będzie działać, usuniesz go w Centrum OrkaLinux > Sprzątanie.\n\nWyjmij pendrive'a, gdy komputer się zrestartuje."
+		T_undone="Nie udało się, więc stary system wrócił na miejsce. Szczegóły są w %s."
+		T_half="OrkaLinux jest skopiowany, ale nie wszystko się ustawiło. Wybierz \"Dokończ instalację\", żeby spróbować jeszcze raz. Stary system jest w %s, a log w %s."
+		T_hint="Twój system jest w $T. Wpisz exit, żeby wrócić."
+		T_upgrade="Zaktualizuj do OrkaLinux %s, zachowaj moje pliki"
+		T_q_up="Twój system to %s, a na pendrivie jest %s, więc to będzie aktualizacja.\n\n"
+		T_q_old="Uwaga: twój system to %s, a na pendrivie jest starsza wersja %s. Lepiej nagraj pendrive'a z nowszą.\n\n"
+		;;
+	de)
+		T_cancel="Zurück"; T_yes="Ja"; T_no="Nein"
+		T_search="Suche OrkaLinux auf deinen Laufwerken..."
+		T_menu="Gefunden: %s\n\nWas möchtest du tun?"
+		T_none="Ich finde kein installiertes OrkaLinux auf diesem Computer."
+		T_repair="Dieses System reparieren (Recovery-Menü)"
+		T_reinstall="OrkaLinux neu installieren, meine Dateien behalten"
+		T_again="Laufwerke noch einmal durchsuchen"
+		T_shell="Terminal (für Fortgeschrittene)"
+		T_desktop="OrkaLinux vom USB-Stick starten"
+		T_reboot="Neu starten"
+		T_poweroff="Ausschalten"
+		T_pick="Welches System?"
+		T_luks="Das Laufwerk %s ist verschlüsselt. Gib das Passwort ein oder wähle Zurück, um es zu überspringen."
+		T_luks_bad="Falsches Passwort, versuch es noch einmal."
+		T_mount_bad="Ich kann dieses Laufwerk nicht öffnen. Details stehen in %s."
+		T_broken="Dieses System ist zu beschädigt für sein Recovery-Menü. Wähle \"OrkaLinux neu installieren, meine Dateien behalten\"."
+		T_q="OrkaLinux auf %s neu installieren?\n\nBLEIBT: deine Dateien, Konten und Passwörter, WLAN, Sprache, Flathub-Apps.\nWEG: mit apt installierte Programme, Treiber (z. B. NVIDIA) und geänderte Systemeinstellungen.\n\nDas alte System kommt in den Ordner /orkalinux-old, gelöscht wird nichts. Sichere wichtige Dateien vorher, wenn du kannst."
+		T_q2="Letzte Frage: jetzt starten? Schalte den Computer am besten nicht aus. Falls doch etwas dazwischenkommt, sind deine Dateien sicher: Starte Recovery noch einmal vom USB-Stick."
+		T_finish="Installation abschließen"
+		T_undo="Zurück zum alten System"
+		T_int="Gefunden: %s\n\nDie letzte Installation wurde unterbrochen. Deine Dateien sind sicher. Was möchtest du tun?"
+		T_undo_ok="Das alte System ist wieder an seinem Platz. Zieh den USB-Stick ab, wenn der Computer neu startet."
+		T_undo_half="Das alte System ist wieder an seinem Platz, aber nicht alles wurde eingerichtet. Versuch \"%s\". Das Protokoll liegt in %s."
+		T_swap="Das neue System kommt an seinen Platz, einen Moment..."
+		T_undoing="Das alte System wird zurückgeholt..."
+		T_space="Zu wenig freier Speicher: %s GB nötig, %s GB frei."
+		T_split="Dieses System hat %s auf einer eigenen Partition. Das geht hier nicht, nimm das normale Installationsprogramm."
+		T_users="In diesem System finde ich keine Benutzerkonten, also könnte sich niemand anmelden. Es wurde nichts geändert."
+		T_copy="Installiere OrkaLinux..."
+		T_conf="Stelle Konten und Einstellungen wieder her und richte den Start ein. Das dauert ein paar Minuten, Details stehen unten."
+		T_done="Fertig! OrkaLinux ist neu installiert, deine Dateien sind noch da.\n\nDas alte System liegt in %s. Wenn alles läuft, löschst du es im OrkaLinux Zentrum > Aufräumen.\n\nZieh den USB-Stick ab, wenn der Computer neu startet."
+		T_undone="Das hat nicht geklappt, das alte System ist wieder an seinem Platz. Details stehen in %s."
+		T_half="OrkaLinux ist kopiert, aber nicht alles wurde eingerichtet. Wähle \"Installation abschließen\", um es noch einmal zu versuchen. Das alte System liegt in %s, das Protokoll in %s."
+		T_hint="Dein System liegt in $T. Gib exit ein, um zurückzukehren."
+		T_upgrade="Auf OrkaLinux %s aktualisieren, meine Dateien behalten"
+		T_q_up="Dein System ist %s, auf dem USB-Stick ist %s. Das wird also ein Upgrade.\n\n"
+		T_q_old="Achtung: Dein System ist %s, auf dem USB-Stick ist die ältere Version %s. Nimm besser einen Stick mit der neueren.\n\n"
+		;;
+	fr)
+		T_cancel="Retour"; T_yes="Oui"; T_no="Non"
+		T_search="Je cherche OrkaLinux sur tes disques..."
+		T_menu="Trouvé : %s\n\nQue veux-tu faire ?"
+		T_none="Je ne trouve pas d'OrkaLinux installé sur cet ordinateur."
+		T_repair="Réparer ce système (menu Recovery)"
+		T_reinstall="Réinstaller OrkaLinux, garder mes fichiers"
+		T_again="Chercher encore sur les disques"
+		T_shell="Terminal (avancé)"
+		T_desktop="Démarrer OrkaLinux depuis la clé USB"
+		T_reboot="Redémarrer"
+		T_poweroff="Éteindre"
+		T_pick="Quel système ?"
+		T_luks="Le disque %s est chiffré. Tape son mot de passe, ou choisis Retour pour l'ignorer."
+		T_luks_bad="Mauvais mot de passe, réessaie."
+		T_mount_bad="Je ne peux pas ouvrir ce disque. Les détails sont dans %s."
+		T_broken="Ce système est trop abîmé pour lancer son menu Recovery. Choisis \"Réinstaller OrkaLinux, garder mes fichiers\"."
+		T_q="Réinstaller OrkaLinux sur %s ?\n\nRESTE : tes fichiers, comptes et mots de passe, Wi-Fi, langue, applis Flathub.\nDISPARAÎT : les programmes installés avec apt, les pilotes (NVIDIA...) et les réglages système modifiés.\n\nL'ancien système va dans le dossier /orkalinux-old, rien n'est supprimé. Sauvegarde d'abord tes fichiers importants si tu peux."
+		T_q2="Dernière question : on commence ? Évite d'éteindre l'ordinateur. Si quelque chose l'interrompt quand même, tes fichiers sont en sécurité : relance Recovery depuis la clé USB."
+		T_finish="Terminer l'installation"
+		T_undo="Revenir à l'ancien système"
+		T_int="Trouvé : %s\n\nLa dernière installation a été interrompue. Tes fichiers sont en sécurité. Que veux-tu faire ?"
+		T_undo_ok="L'ancien système est remis en place. Retire la clé USB quand l'ordinateur redémarre."
+		T_undo_half="L'ancien système est remis en place, mais tout n'est pas réglé. Essaie \"%s\". Le journal est dans %s."
+		T_swap="Je mets le nouveau système en place, un instant..."
+		T_undoing="Je remets l'ancien système..."
+		T_space="Pas assez de place : il faut %s Go, il y a %s Go libres."
+		T_split="Ce système a %s sur une partition à part. Ce n'est pas possible ici, utilise l'installateur normal."
+		T_users="Je ne trouve aucun compte dans ce système, personne ne pourrait se connecter. Rien n'a été changé."
+		T_copy="Installation d'OrkaLinux..."
+		T_conf="Je remets les comptes et les réglages, puis le démarrage. Quelques minutes, les détails sont ci-dessous."
+		T_done="Terminé ! OrkaLinux est réinstallé et tes fichiers sont à leur place.\n\nL'ancien système est dans %s. Quand tout marche, supprime-le dans Centre OrkaLinux > Nettoyage.\n\nRetire la clé USB quand l'ordinateur redémarre."
+		T_undone="Ça n'a pas marché, l'ancien système est remis en place. Les détails sont dans %s."
+		T_half="OrkaLinux est copié, mais tout n'est pas réglé. Choisis \"Terminer l'installation\" pour réessayer. L'ancien système est dans %s, le journal dans %s."
+		T_hint="Ton système est dans $T. Tape exit pour revenir."
+		T_upgrade="Passer à OrkaLinux %s, garder mes fichiers"
+		T_q_up="Ton système est en %s et la clé USB contient %s : ce sera une mise à niveau.\n\n"
+		T_q_old="Attention : ton système est en %s et la clé USB contient une version plus ancienne, %s. Prends plutôt une clé avec la nouvelle.\n\n"
+		;;
+	es)
+		T_cancel="Atrás"
+		T_yes="Sí"
+		T_no="No"
+		T_search="Buscando OrkaLinux en tus discos..."
+		T_menu="Encontrado: %s\n\n¿Qué quieres hacer?"
+		T_none="No encuentro ningún OrkaLinux instalado en este ordenador."
+		T_repair="Reparar este sistema (menú Recovery)"
+		T_reinstall="Reinstalar OrkaLinux y conservar mis archivos"
+		T_again="Buscar otra vez en los discos"
+		T_shell="Terminal (avanzado)"
+		T_desktop="Iniciar OrkaLinux desde el USB"
+		T_reboot="Reiniciar"
+		T_poweroff="Apagar"
+		T_pick="¿Qué sistema?"
+		T_luks="El disco %s está cifrado. Escribe su contraseña para desbloquearlo o elige Atrás para omitirlo."
+		T_luks_bad="Contraseña incorrecta, inténtalo otra vez."
+		T_mount_bad="No puedo abrir este disco. Los detalles están en %s."
+		T_broken="Este sistema está demasiado dañado para abrir su menú Recovery. Elige \"Reinstalar OrkaLinux y conservar mis archivos\"."
+		T_q="¿Reinstalar OrkaLinux en %s?\n\nSE QUEDA: tus archivos, cuentas y contraseñas, Wi-Fi, idioma, apps de Flathub.\nSE VA: los programas instalados con apt, los controladores (NVIDIA, por ejemplo) y los ajustes del sistema cambiados.\n\nEl sistema antiguo pasa a la carpeta /orkalinux-old, no se borra nada. Si puedes, haz antes una copia de los archivos importantes."
+		T_q2="Última pregunta: ¿empezamos? Mejor no apagues el ordenador. Si aun así algo lo interrumpe, tus archivos están a salvo: inicia Recovery otra vez desde el USB."
+		T_finish="Terminar la instalación"
+		T_undo="Volver al sistema antiguo"
+		T_int="Encontrado: %s\n\nLa última instalación se interrumpió. Tus archivos están a salvo. ¿Qué quieres hacer?"
+		T_undo_ok="El sistema antiguo ha vuelto a su sitio. Quita el USB cuando el ordenador se reinicie."
+		T_undo_half="El sistema antiguo ha vuelto a su sitio, pero no se ha configurado todo. Prueba \"%s\". El registro está en %s."
+		T_swap="Colocando el sistema nuevo, es un momento..."
+		T_undoing="Recuperando el sistema antiguo..."
+		T_space="No hay espacio suficiente: hacen falta %s GB y hay %s GB libres."
+		T_split="Este sistema tiene %s en una partición aparte. Aquí no se puede reinstalar, usa el instalador normal."
+		T_users="No encuentro ninguna cuenta en este sistema, así que nadie podría iniciar sesión. No se ha cambiado nada."
+		T_copy="Instalando OrkaLinux..."
+		T_conf="Recuperando cuentas y ajustes y preparando el arranque. Tarda unos minutos, los detalles están abajo."
+		T_done="¡Listo! OrkaLinux está instalado de nuevo y tus archivos siguen en su sitio.\n\nEl sistema antiguo está en %s. Cuando todo funcione, puedes borrarlo en OrkaLinux Center > Cleanup.\n\nQuita el USB cuando el ordenador se reinicie."
+		T_undone="No ha funcionado, así que el sistema antiguo ha vuelto a su sitio. Los detalles están en %s."
+		T_half="OrkaLinux está copiado, pero no se ha configurado todo. Elige \"Terminar la instalación\" para intentarlo otra vez. El sistema antiguo está en %s y el registro en %s."
+		T_hint="Tu sistema está en $T. Escribe exit para volver."
+		T_upgrade="Actualizar a OrkaLinux %s y conservar mis archivos"
+		T_q_up="Tu sistema es %s y el USB lleva %s, así que será una actualización.\n\n"
+		T_q_old="Cuidado: tu sistema es %s y el USB lleva una versión anterior, %s. Mejor usa un USB con la nueva.\n\n"
+		;;
+	it)
+		T_cancel="Indietro"
+		T_yes="Sì"
+		T_no="No"
+		T_search="Cerco OrkaLinux sui tuoi dischi..."
+		T_menu="Trovato: %s\n\nCosa vuoi fare?"
+		T_none="Non trovo nessun OrkaLinux installato su questo computer."
+		T_repair="Ripara questo sistema (menu Recovery)"
+		T_reinstall="Reinstalla OrkaLinux e tieni i miei file"
+		T_again="Cerca di nuovo sui dischi"
+		T_shell="Terminale (avanzato)"
+		T_desktop="Avvia OrkaLinux dalla chiavetta USB"
+		T_reboot="Riavvia"
+		T_poweroff="Spegni"
+		T_pick="Quale sistema?"
+		T_luks="Il disco %s è cifrato. Scrivi la password per sbloccarlo o scegli Indietro per saltarlo."
+		T_luks_bad="Password sbagliata, riprova."
+		T_mount_bad="Non riesco ad aprire questo disco. I dettagli sono in %s."
+		T_broken="Questo sistema è troppo danneggiato per aprire il suo menu Recovery. Scegli \"Reinstalla OrkaLinux e tieni i miei file\"."
+		T_q="Reinstallare OrkaLinux su %s?\n\nRESTA: i tuoi file, account e password, Wi-Fi, lingua, app di Flathub.\nSPARISCE: i programmi installati con apt, i driver (per esempio NVIDIA) e le impostazioni di sistema modificate.\n\nIl vecchio sistema va nella cartella /orkalinux-old, non viene cancellato nulla. Se puoi, prima salva i file importanti."
+		T_q2="Ultima domanda: iniziamo? Meglio non spegnere il computer. Se qualcosa lo interrompe comunque, i tuoi file sono al sicuro: avvia di nuovo Recovery dalla chiavetta USB."
+		T_finish="Completa l'installazione"
+		T_undo="Torna al vecchio sistema"
+		T_int="Trovato: %s\n\nL'ultima installazione è stata interrotta. I tuoi file sono al sicuro. Cosa vuoi fare?"
+		T_undo_ok="Il vecchio sistema è tornato al suo posto. Togli la chiavetta quando il computer si riavvia."
+		T_undo_half="Il vecchio sistema è tornato al suo posto, ma non tutto è configurato. Prova \"%s\". Il log è in %s."
+		T_swap="Metto al suo posto il nuovo sistema, un attimo..."
+		T_undoing="Ripristino il vecchio sistema..."
+		T_space="Spazio insufficiente: servono %s GB, liberi %s GB."
+		T_split="Questo sistema ha %s su una partizione separata. Qui non si può reinstallare, usa il normale programma di installazione."
+		T_users="Non trovo nessun account in questo sistema, quindi nessuno potrebbe accedere. Non è stato cambiato nulla."
+		T_copy="Installo OrkaLinux..."
+		T_conf="Ripristino account e impostazioni e preparo l'avvio. Ci vuole qualche minuto, i dettagli sono qui sotto."
+		T_done="Fatto! OrkaLinux è reinstallato e i tuoi file sono al loro posto.\n\nIl vecchio sistema è in %s. Quando tutto funziona, puoi eliminarlo in OrkaLinux Center > Cleanup.\n\nTogli la chiavetta USB quando il computer si riavvia."
+		T_undone="Non ha funzionato, quindi il vecchio sistema è tornato al suo posto. I dettagli sono in %s."
+		T_half="OrkaLinux è copiato, ma non tutto è configurato. Scegli \"Completa l'installazione\" per riprovare. Il vecchio sistema è in %s, il log in %s."
+		T_hint="Il tuo sistema è in $T. Scrivi exit per tornare indietro."
+		T_upgrade="Aggiorna a OrkaLinux %s e tieni i miei file"
+		T_q_up="Il tuo sistema è %s e sulla chiavetta c'è %s, quindi sarà un aggiornamento.\n\n"
+		T_q_old="Attenzione: il tuo sistema è %s e sulla chiavetta c'è una versione più vecchia, %s. Meglio usare una chiavetta con quella nuova.\n\n"
+		;;
+	pt)
+		T_cancel="Voltar"
+		T_yes="Sim"
+		T_no="Não"
+		T_search="Procurando o OrkaLinux nos seus discos..."
+		T_menu="Encontrado: %s\n\nO que você quer fazer?"
+		T_none="Não encontrei nenhum OrkaLinux instalado neste computador."
+		T_repair="Reparar este sistema (menu Recovery)"
+		T_reinstall="Reinstalar o OrkaLinux e manter meus arquivos"
+		T_again="Procurar de novo nos discos"
+		T_shell="Terminal (avançado)"
+		T_desktop="Iniciar o OrkaLinux pelo pendrive"
+		T_reboot="Reiniciar"
+		T_poweroff="Desligar"
+		T_pick="Qual sistema?"
+		T_luks="O disco %s está criptografado. Digite a senha para desbloquear ou escolha Voltar para pular."
+		T_luks_bad="Senha errada, tente de novo."
+		T_mount_bad="Não consigo abrir este disco. Os detalhes estão em %s."
+		T_broken="Este sistema está danificado demais para abrir o menu Recovery dele. Escolha \"Reinstalar o OrkaLinux e manter meus arquivos\"."
+		T_q="Reinstalar o OrkaLinux em %s?\n\nFICA: seus arquivos, contas e senhas, Wi-Fi, idioma, apps do Flathub.\nSAI: programas instalados com apt, drivers (NVIDIA, por exemplo) e configurações do sistema alteradas.\n\nO sistema antigo vai para a pasta /orkalinux-old, nada é apagado. Se puder, faça antes uma cópia dos arquivos importantes."
+		T_q2="Última pergunta: vamos começar? É melhor não desligar o computador. Se algo interromper mesmo assim, seus arquivos estão seguros: inicie o Recovery pelo pendrive de novo."
+		T_finish="Terminar a instalação"
+		T_undo="Voltar ao sistema antigo"
+		T_int="Encontrado: %s\n\nA última instalação foi interrompida. Seus arquivos estão seguros. O que você quer fazer?"
+		T_undo_ok="O sistema antigo voltou para o lugar. Tire o pendrive quando o computador reiniciar."
+		T_undo_half="O sistema antigo voltou para o lugar, mas nem tudo foi configurado. Tente \"%s\". O log está em %s."
+		T_swap="Colocando o sistema novo no lugar, só um momento..."
+		T_undoing="Trazendo o sistema antigo de volta..."
+		T_space="Espaço insuficiente: são necessários %s GB e há %s GB livres."
+		T_split="Este sistema tem %s em uma partição separada. Não dá para reinstalar por aqui, use o instalador normal."
+		T_users="Não encontrei nenhuma conta neste sistema, então ninguém conseguiria entrar. Nada foi alterado."
+		T_copy="Instalando o OrkaLinux..."
+		T_conf="Restaurando contas e configurações e preparando a inicialização. Leva alguns minutos, os detalhes estão abaixo."
+		T_done="Pronto! O OrkaLinux foi reinstalado e seus arquivos continuam no lugar.\n\nO sistema antigo está em %s. Quando tudo estiver funcionando, apague-o no OrkaLinux Center > Cleanup.\n\nTire o pendrive quando o computador reiniciar."
+		T_undone="Não deu certo, então o sistema antigo voltou para o lugar. Os detalhes estão em %s."
+		T_half="O OrkaLinux foi copiado, mas nem tudo foi configurado. Escolha \"Terminar a instalação\" para tentar de novo. O sistema antigo está em %s e o log em %s."
+		T_hint="Seu sistema está em $T. Digite exit para voltar."
+		T_upgrade="Atualizar para o OrkaLinux %s e manter meus arquivos"
+		T_q_up="Seu sistema é o %s e o pendrive tem o %s, então será uma atualização.\n\n"
+		T_q_old="Cuidado: seu sistema é o %s e o pendrive tem uma versão mais antiga, o %s. Melhor usar um pendrive com a nova.\n\n"
+		;;
+	uk)
+		T_cancel="Назад"
+		T_yes="Так"
+		T_no="Ні"
+		T_search="Шукаю OrkaLinux на дисках..."
+		T_menu="Знайдено: %s\n\nЩо зробити?"
+		T_none="Не бачу встановленого OrkaLinux на цьому комп'ютері."
+		T_repair="Полагодити цю систему (меню Recovery)"
+		T_reinstall="Встановити OrkaLinux знову, зберегти мої файли"
+		T_again="Пошукати на дисках ще раз"
+		T_shell="Термінал (для досвідчених)"
+		T_desktop="Запустити OrkaLinux з флешки"
+		T_reboot="Перезавантажити"
+		T_poweroff="Вимкнути"
+		T_pick="Яка система?"
+		T_luks="Диск %s зашифрований. Введіть його пароль або виберіть Назад, щоб пропустити."
+		T_luks_bad="Неправильний пароль, спробуйте ще раз."
+		T_mount_bad="Не можу відкрити цей диск. Подробиці у %s."
+		T_broken="Ця система надто пошкоджена, щоб запустити її меню Recovery. Виберіть \"Встановити OrkaLinux знову, зберегти мої файли\"."
+		T_q="Встановити OrkaLinux знову на %s?\n\nЗАЛИШИТЬСЯ: ваші файли, акаунти й паролі, Wi-Fi, мова, програми з Flathub.\nЗНИКНЕ: програми, встановлені через apt, драйвери (наприклад NVIDIA) і змінені налаштування системи.\n\nСтара система перейде в теку /orkalinux-old, нічого не видаляється. Якщо можете, спершу скопіюйте важливі файли."
+		T_q2="Останнє запитання: починаємо? Краще не вимикайте комп'ютер. Якщо щось усе ж перерве встановлення, ваші файли в безпеці: запустіть Recovery з флешки ще раз."
+		T_finish="Завершити встановлення"
+		T_undo="Повернутися до старої системи"
+		T_int="Знайдено: %s\n\nОстаннє встановлення було перерване. Ваші файли в безпеці. Що зробити?"
+		T_undo_ok="Стара система повернулася на місце. Вийміть флешку, коли комп'ютер перезавантажиться."
+		T_undo_half="Стара система повернулася на місце, але не все налаштовано. Спробуйте \"%s\". Журнал у %s."
+		T_swap="Ставлю нову систему на місце, хвилинку..."
+		T_undoing="Повертаю стару систему..."
+		T_space="Замало місця: потрібно %s ГБ, вільно %s ГБ."
+		T_split="Ця система має %s на окремому розділі. Тут її не перевстановити, скористайтеся звичайним встановлювачем."
+		T_users="Не бачу в цій системі жодного акаунта, тож ніхто не зміг би увійти. Нічого не змінено."
+		T_copy="Встановлюю OrkaLinux..."
+		T_conf="Повертаю акаунти й налаштування, готую запуск. Це кілька хвилин, подробиці нижче."
+		T_done="Готово! OrkaLinux встановлено знову, ваші файли на місці.\n\nСтара система лежить у %s. Коли все працюватиме, видаліть її в OrkaLinux Center > Cleanup.\n\nВийміть флешку, коли комп'ютер перезавантажиться."
+		T_undone="Не вдалося, тож стара система повернулася на місце. Подробиці у %s."
+		T_half="OrkaLinux скопійовано, але не все налаштовано. Виберіть \"Завершити встановлення\", щоб спробувати ще раз. Стара система у %s, журнал у %s."
+		T_hint="Ваша система у $T. Введіть exit, щоб повернутися."
+		T_upgrade="Оновити до OrkaLinux %s, зберегти мої файли"
+		T_q_up="Ваша система — %s, а на флешці %s, тож це буде оновлення.\n\n"
+		T_q_old="Обережно: ваша система — %s, а на флешці старіша версія %s. Краще візьміть флешку з новішою.\n\n"
+		;;
+	esac
+}
+lang_of() {
+	sed -n 's/^LANG=//p' "$1/etc/default/locale" "$1/etc/locale.conf" 2>/dev/null | tr -d '"' | head -n 1 | cut -c 1-2
+}
+use_lang() {
+	local f old="$WORK/font.psfu"
+	texts "$1"
+	reset_texts "$1"
+	wifi_texts "$1"
+	if [ "$1" != uk ]; then
+		[ -s "$old" ] && setfont "$old" 2>/dev/null
+		return 0
+	fi
+	[ -s "$old" ] || setfont -O "$old" 2>/dev/null
+	for f in CyrSlav-Terminus32x16 CyrSlav-Terminus28x14 CyrSlav-Terminus16 Uni2-Terminus16; do
+		setfont "$f" 2>/dev/null && break
+	done
+}
+use_keyboard() {
+	command -v setupcon >/dev/null && setupcon -k --force >/dev/null 2>&1
+}
+use_lang "$(lang_of "")"
+
+version_name() { sed -n 's/^VERSION="*\([^ "]*\).*/\1/p' "$1/usr/lib/os-release" 2>/dev/null | head -n 1; }
+version_num() { sed -n 's/^VERSION_ID="*\([0-9.]*\).*/\1/p' "$1/usr/lib/os-release" 2>/dev/null | awk -F. 'NR == 1 { print $1 * 100 + $2 }'; }
+USB_VER="$(version_name "")"
+USB_NUM="$(version_num "")"
+SYS_VER=""; SYS_NUM=""
+is_older() { [ -n "$SYS_NUM" ] && [ -n "$USB_NUM" ] && [ "$SYS_NUM" -lt "$USB_NUM" ]; }
+is_newer() { [ -n "$SYS_NUM" ] && [ -n "$USB_NUM" ] && [ "$SYS_NUM" -gt "$USB_NUM" ]; }
+
+wt() {
+	whiptail --backtitle "$T_back" --ok-button "$T_ok" --cancel-button "$T_cancel" \
+		--yes-button "$T_yes" --no-button "$T_no" --title "OrkaLinux Recovery" "$@" 3>&1 1>&2 2>&3
+}
+fmt() { local f="$1"; shift; printf "$f" "$@"; }
+log() { echo "$*" >> "$LOG"; }
+run() {
+	echo "\$ $*" | tee -a "$LOG"
+	"$@" 2>&1 | tee -a "$LOG"
+	return "${PIPESTATUS[0]}"
+}
+
+unlock_disks() {
+	local dev uuid pass msg
+	command -v cryptsetup >/dev/null || return
+	while read -r dev <&4; do
+		[ -n "$dev" ] || continue
+		uuid="$(cryptsetup luksUUID "$dev" 2>/dev/null)"
+		[ -n "$uuid" ] || continue
+		[ -e "/dev/mapper/luks-$uuid" ] && continue
+		msg="$(fmt "$T_luks" "$dev")"
+		while pass="$(wt --passwordbox "$msg" 12 72)"; do
+			printf '%s' "$pass" | cryptsetup open --key-file - "$dev" "luks-$uuid" 2>>"$LOG" && break
+			msg="$T_luks_bad"
+		done
+		pass=""
+	done 4<<< "$(lsblk -lnpo NAME,FSTYPE | awk '$2 == "crypto_LUKS" { print $1 }')"
+	command -v vgchange >/dev/null && vgchange -ay >/dev/null 2>&1
+	udevadm settle 2>/dev/null
+}
+
+find_systems() {
+	local dev fs sub p="$WORK/probe" name size
+	SYSTEMS=()
+	mkdir -p "$p"
+	while read -r dev fs; do
+		[ -n "$fs" ] || continue
+		printf '  \033[1;34m>\033[0m %-22s %-12s %s\n' "$dev" "$fs" "$(lsblk -dno SIZE "$dev" | tr -d ' ')"
+		case "$fs" in ext4|ext3|btrfs|xfs|f2fs) ;; *) continue ;; esac
+		for sub in "@" ""; do
+			[ "$fs" != btrfs ] && [ -n "$sub" ] && continue
+			mount -o "ro${sub:+,subvol=$sub}" "$dev" "$p" 2>/dev/null || continue
+			if grep -qs '^ID=orkalinux' "$p/usr/lib/os-release" "$p/etc/os-release" \
+				|| [ -e "$p/$STATE" ] || [ -d "$p/orkalinux-old" ] \
+				|| [ -d "$p/usr/share/orkalinux" ] || [ -d "$p/etc/orkalinux" ] || [ -d "$p/var/lib/orkalinux" ]; then
+				name="$(sed -n 's/^PRETTY_NAME=//p' "$p/usr/lib/os-release" 2>/dev/null | tr -d '"')"
+				size="$(lsblk -dno SIZE "$dev" | tr -d ' ')"
+				SYSTEMS+=("$dev|$sub|${name:-OrkaLinux}, $dev ($size)")
+				printf '    \033[1;32m%s\033[0m\n' "${name:-OrkaLinux}"
+				umount "$p"
+				break
+			fi
+			umount "$p"
+		done
+	done <<< "$(lsblk -lnpo NAME,FSTYPE)"
+}
+
+fstab_mounts() {
+	local tab="$T/etc/fstab"
+	[ -n "$PENDING" ] && [ -s "$OLD/etc/fstab" ] && tab="$OLD/etc/fstab"
+	awk '$1 !~ /^#/ && $2 ~ /^\// && $2 != "/" { print length($2), $1, $2, $3, $4 }' "$tab" 2>/dev/null \
+		| sort -n | cut -d' ' -f2-
+}
+
+mount_target() {
+	local src mp type opts
+	umount_target
+	mkdir -p "$T"
+	mount -o "rw${SUB:+,subvol=$SUB}" "$DEV" "$T" 2>>"$LOG" || return 1
+	mount --make-private "$T"
+	read_state "$T"
+	while read -r src mp type opts; do
+		[ -n "$mp" ] || continue
+		case "$mp" in
+			/boot|/boot/efi|/home) ;;
+			/usr|/usr/*|/var|/var/*|/opt|/srv|/root) [ "$1" = all ] || continue ;;
+			*) continue ;;
+		esac
+		mkdir -p "$T$mp"
+		if ! mount -t "$type" -o "$opts" "$src" "$T$mp" 2>>"$LOG"; then
+			log "nie zamontowane: $src $mp"
+			[ "$1" = basic ] && { umount_target; return 1; }
+		fi
+	done <<< "$(fstab_mounts)"
+	return 0
+}
+
+bind_system() {
+	mkdir -p "$T/proc" "$T/sys" "$T/dev" "$T/run" "$T/tmp"
+	chmod 1777 "$T/tmp"
+	mount -t proc proc "$T/proc" &&
+		mount --rbind /sys "$T/sys" && mount --make-rslave "$T/sys" &&
+		mount --rbind /dev "$T/dev" && mount --make-rslave "$T/dev" &&
+		mount --bind /run "$T/run" && mount --make-private "$T/run" || return 1
+	if [ -f "$T/etc/resolv.conf" ] && [ ! -L "$T/etc/resolv.conf" ]; then
+		mount --bind "$(readlink -f /etc/resolv.conf)" "$T/etc/resolv.conf" 2>/dev/null
+	elif [ ! -e "$T/etc/resolv.conf" ] && [ ! -L "$T/etc/resolv.conf" ] && [ -d "$T/etc" ]; then
+		cp -L /etc/resolv.conf "$T/etc/resolv.conf" 2>/dev/null
+	fi
+	return 0
+}
+
+umount_target() {
+	mountpoint -q "$T" || return 0
+	sync
+	umount -R "$T" 2>/dev/null || umount -Rl "$T" 2>/dev/null
+}
+
+do_repair() {
+	local d rc
+	if ! mount_target all; then
+		wt --msgbox "$(fmt "$T_mount_bad" "$LOG")" 10 70
+		return
+	fi
+	for d in bin sbin lib lib64; do
+		[ ! -e "$T/$d" ] && [ -d "$T/usr/$d" ] && ln -sfn "usr/$d" "$T/$d"
+	done
+	bind_system
+	systemctl start NetworkManager >/dev/null 2>&1
+	cp /usr/sbin/orka-recovery "$WORK/menu"
+	cp /usr/sbin/orka-kopia-helper "$WORK/orka-kopia-helper"
+	cp /usr/sbin/orkalinux-nvidia-install "$WORK/orkalinux-nvidia-install"
+	cp /usr/share/orkalinux/recovery-wifi "$WORK/recovery-wifi"
+	chmod 755 "$WORK/menu" "$WORK/orka-kopia-helper" "$WORK/orkalinux-nvidia-install"
+	if ! chroot "$T" /bin/bash -c 'command -v whiptail >/dev/null' 2>/dev/null; then
+		umount_target
+		wt --msgbox "$T_broken" 11 70
+		return
+	fi
+	ORKA_CHROOT=1 ORKA_LANG="$CHOSEN" chroot "$T" /bin/bash /run/orka-recovery/menu
+	rc=$?
+	umount_target
+	case "$rc" in
+		10) systemctl reboot; sleep 30 ;;
+		11) systemctl poweroff; sleep 30 ;;
+	esac
+}
+
+SYSDIRS="bin sbin lib lib32 lib64 libx32 usr etc var opt root srv"
+NEW="$T/orkalinux-new"
+
+has_people() { awk -F: '$3 >= 1000 && $3 < 60000 { f = 1 } END { exit !f }' "$1/etc/passwd" 2>/dev/null; }
+
+read_state() {
+	local base="$1" key value d
+	PENDING=""; OLD=""; SDBOOT=no; NEWDIRS=""; WIPE=no
+	if [ -s "$base/$STATE" ]; then
+		while IFS='=' read -r key value; do
+			case "$key" in
+				step) PENDING="$value" ;;
+				old) OLD="$T/orkalinux-old/${value##*/}" ;;
+				sdboot) SDBOOT="$value" ;;
+				newdirs) NEWDIRS="$value" ;;
+				wipe) WIPE="$value" ;;
+			esac
+		done < "$base/$STATE"
+		return
+	fi
+	{ has_people "$base" && [ -e "$base/usr/lib/systemd/systemd" ]; } && return
+	[ -e "$base/var/lib/orkalinux/first-run" ] && return
+	for d in "$base"/orkalinux-old/*/; do
+		{ has_people "$d" || [ -e "$d/usr/lib/systemd/systemd" ]; } || continue
+		PENDING=legacy
+		OLD="$T/orkalinux-old/$(basename "$d")"
+	done
+}
+
+write_state() {
+	printf 'step=%s\nold=%s\nsdboot=%s\nnewdirs=%s\nwipe=%s\n' "$1" "${OLD##*/}" "$SDBOOT" "$NEWDIRS" "$WIPE" > "$T/$STATE.tmp" || return 1
+	sync -f "$T/$STATE.tmp" || return 1
+	mv -f "$T/$STATE.tmp" "$T/$STATE" || return 1
+	sync -f "$T"
+	PENDING="$1"
+}
+
+exists() { [ -e "$1" ] || [ -L "$1" ]; }
+
+clean_new() { rm -rf /tmp/calamares-root-orka/orkalinux-new; }
+clean_trash() { rm -rf /tmp/calamares-root-orka/orkalinux-trash; }
+clean_state() { rm -f /tmp/calamares-root-orka/.orkalinux-reinstall /tmp/calamares-root-orka/.orkalinux-reinstall.tmp; }
+to_trash() {
+	local place
+	exists "$1" || return 0
+	mkdir -p "$T/orkalinux-trash" && place="$(mktemp -d "$T/orkalinux-trash/XXXXXX")" && mv "$1" "$place/"
+}
+
+boot_copy() {
+	local f
+	mkdir -p "$2" || return 1
+	for f in "$1"/*; do
+		exists "$f" || continue
+		case "${f##*/}" in efi|lost+found) continue ;; esac
+		to_trash "$2/${f##*/}" && cp -a "$f" "$2/" || return 1
+	done
+}
+boot_clear() {
+	local f
+	for f in "$T"/boot/*; do
+		case "${f##*/}" in efi|lost+found) continue ;; esac
+		to_trash "$f" || return 1
+	done
+}
+
+swap_in() {
+	local d f
+	mkdir -p "$OLD" || return 1
+	for d in $SYSDIRS; do
+		case " $NEWDIRS " in
+			*" $d "*) exists "$NEW/$d" || continue ;;
+		esac
+		if exists "$T/$d"; then
+			mv -T "$T/$d" "$OLD/$d" || return 1
+		fi
+		if exists "$NEW/$d"; then
+			mv -T "$NEW/$d" "$T/$d" || return 1
+		fi
+	done
+	for f in "$NEW"/*; do
+		[ -d "$f" ] && [ ! -L "$f" ] && ! exists "$T/${f##*/}" && mkdir "$T/${f##*/}"
+	done
+	boot_clear && boot_copy "$NEW/boot" "$T/boot" || return 1
+	if [ "$WIPE" = no ] && [ -d "$OLD/var/lib/flatpak/repo" ]; then
+		to_trash "$T/var/lib/flatpak" && mv -T "$OLD/var/lib/flatpak" "$T/var/lib/flatpak" || return 1
+	fi
+	return 0
+}
+
+swap_out() {
+	local d
+	if [ -d "$OLD/var/lib" ] && [ ! -d "$OLD/var/lib/flatpak" ] && [ -d "$T/var/lib/flatpak/repo" ]; then
+		mv -T "$T/var/lib/flatpak" "$OLD/var/lib/flatpak" || return 1
+	fi
+	if [ -n "$(ls -A "$OLD/boot" 2>/dev/null)" ]; then
+		[ "$PENDING" = legacy ] || boot_clear || return 1
+		boot_copy "$OLD/boot" "$T/boot" || return 1
+	fi
+	for d in $SYSDIRS; do
+		exists "$OLD/$d" || continue
+		to_trash "$T/$d" && mv -T "$OLD/$d" "$T/$d" || return 1
+	done
+	if [ ! -e "$T/crypto_keyfile.bin" ] && grep -qs '^[^#].*/crypto_keyfile\.bin' "$T/etc/crypttab"; then
+		sed -i -E '/^[^#]/ { s#/crypto_keyfile\.bin#none#; s#,?keyscript=[^,[:space:]]*##g }' "$T/etc/crypttab"
+	fi
+	return 0
+}
+
+clear_state() {
+	sync -f "$T"
+	clean_state
+	clean_new
+	clean_trash
+	PENDING=""
+}
+
+hold_on() {
+	trap '' INT QUIT TSTP HUP
+	systemctl mask --runtime ctrl-alt-del.target >/dev/null 2>&1
+	systemd-inhibit --what=shutdown:sleep:handle-power-key:handle-lid-switch --who=OrkaLinux \
+		--why="OrkaLinux Recovery" sleep infinity >/dev/null 2>&1 &
+	HOLD=$!
+}
+hold_off() {
+	[ -n "$HOLD" ] && kill "$HOLD" 2>/dev/null
+	HOLD=""
+	systemctl unmask --runtime ctrl-alt-del.target >/dev/null 2>&1
+	trap - INT QUIT TSTP HUP
+}
+
+keep_settings() {
+	local f own="etc/hostname etc/hosts etc/NetworkManager/system-connections etc/orkalinux
+		var/lib/bluetooth var/lib/AccountsService/icons var/lib/AccountsService/users"
+	[ "$WIPE" = no ] || own=""
+	for f in etc/fstab etc/crypttab etc/machine-id \
+		etc/localtime etc/timezone etc/adjtime etc/default/locale etc/locale.conf etc/locale.gen \
+		etc/default/keyboard etc/vconsole.conf etc/default/grub etc/kernel/cmdline \
+		etc/cryptsetup-initramfs/conf-hook etc/initramfs-tools/conf.d \
+		usr/share/initramfs-tools/hooks/encrypt_hook \
+		etc/X11/xorg.conf.d/00-keyboard.conf etc/apt/apt.conf.d/20auto-upgrades $own; do
+		if [ -e "${T:?}/$f" ] || [ -L "${T:?}/$f" ]; then
+			mkdir -p "${NEW:?}/$(dirname "$f")"
+			rm -rf "${NEW:?}/${f:?}"
+			cp -a "${T:?}/$f" "${NEW:?}/$f" || return 1
+		fi
+	done
+	if [ "$WIPE" != no ]; then
+		echo orkalinux > "${NEW:?}/etc/hostname"
+		printf '127.0.0.1\tlocalhost\n127.0.1.1\torkalinux\n\n::1\tlocalhost ip6-localhost ip6-loopback\nff02::1\tip6-allnodes\nff02::2\tip6-allrouters\n' > "${NEW:?}/etc/hosts"
+	fi
+	return 0
+}
+
+keep_wallpapers() {
+	local dir name home
+	for dir in "${T:?}"/usr/share/wallpapers/*/; do
+		name="$(basename "$dir")"
+		[ -e "${NEW:?}/usr/share/wallpapers/$name" ] && continue
+		for home in "${T:?}"/home/*; do
+			if grep -qsE "wallpapers/$name(/|\"|\$)" "$home/.config/plasma-org.kde.plasma.desktop-appletsrc" \
+				"$home/.config/kscreenlockerrc" "$home/.config/plasmarc"; then
+				cp -a "${dir%/}" "${NEW:?}/usr/share/wallpapers/$name"
+				break
+			fi
+		done
+	done
+	return 0
+}
+
+keep_users() {
+	python3 - "${T:?}/etc" "${NEW:?}/etc" <<'PY'
+import os, sys
+old, new = sys.argv[1:3]
+
+def rows(base, name):
+    try:
+        with open(os.path.join(base, name), encoding="utf-8", errors="surrogateescape") as f:
+            return [line.rstrip("\n").split(":") for line in f if ":" in line]
+    except OSError:
+        return []
+
+def save(name, data):
+    with open(os.path.join(new, name), "w", encoding="utf-8", errors="surrogateescape", newline="\n") as f:
+        f.writelines(":".join(r) + "\n" for r in data)
+
+def human(num):
+    return num.isdigit() and 1000 <= int(num) < 60000
+
+people = [r for r in rows(old, "passwd") if len(r) >= 7 and human(r[2])]
+names = {r[0] for r in people}
+if not people:
+    sys.exit(3)
+root = os.path.dirname(new.rstrip("/"))
+passwd = [r for r in rows(new, "passwd") if r[0] not in names]
+for r in people:
+    if not os.path.exists(root + r[6]):
+        r[6] = "/bin/bash"
+save("passwd", passwd + people)
+
+old_shadow = {r[0]: r for r in rows(old, "shadow")}
+shadow = [old_shadow.get("root", r) if r[0] == "root" else r
+          for r in rows(new, "shadow") if r[0] not in names]
+save("shadow", shadow + [old_shadow[r[0]] for r in people if r[0] in old_shadow])
+
+own = {r[0] for r in rows(old, "group") if len(r) >= 3 and human(r[2])}
+for name in ("group", "gshadow"):
+    data = rows(new, name)
+    have = {r[0]: r for r in data}
+    for r in rows(old, name):
+        if len(r) < 4:
+            continue
+        if r[0] in own and r[0] not in have:
+            data.append(r)
+            have[r[0]] = r
+        elif r[0] in have:
+            members = [m for m in have[r[0]][3].split(",") if m]
+            members += [m for m in r[3].split(",") if m in names and m not in members]
+            have[r[0]][3] = ",".join(members)
+    save(name, data)
+
+for name in ("subuid", "subgid"):
+    save(name, [r for r in rows(new, name) if r[0] not in names] + [r for r in rows(old, name) if r[0] in names])
+PY
+}
+
+boot_disk() { lsblk -nspo NAME,TYPE "$DEV" | awk '$NF == "disk" { sub(/^[^\/]*/, "", $1); print $1; exit }'; }
+in_target() { run chroot "${T:?}" env DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 "$@"; }
+
+setup_system() {
+	local rc=0 mid disk pkgs
+	[ -n "$RESUMED" ] && in_target dpkg --configure -a
+	run "$HELPERS/calamares-sources-media"
+	in_target locale-gen
+	run "$HELPERS/calamares-bootloader-config" || rc=1
+	if [ "$SDBOOT" = yes ]; then
+		: # GRUB-a i tak zaraz zastąpi systemd-boot, a na zaszyfrowanym dysku by się nie zainstalował
+	elif [ -d /sys/firmware/efi ]; then
+		in_target grub-install --target=x86_64-efi --efi-directory=/boot/efi \
+			--bootloader-id=debian --force-extra-removable --recheck || rc=1
+	else
+		disk="$(boot_disk)"
+		in_target grub-install "$disk" || rc=1
+	fi
+	if [ "$SDBOOT" = yes ]; then
+		mid="$(cat "${T:?}/etc/machine-id" 2>/dev/null)"
+		if [ "${#mid}" = 32 ]; then
+			rm -rf "${T:?}/boot/efi/${mid:?}"
+			rm -f "${T:?}/boot/efi/loader/entries/${mid:?}-"*.conf
+		fi
+	fi
+	pkgs="$(chroot "${T:?}" dpkg-query -W -f='${Package} ${Status}\n' 'live-*' 'calamares*' 2>/dev/null | awk '$NF == "installed" { print $1 }')"
+	[ -n "$pkgs" ] && { in_target apt-get purge -y $pkgs || rc=1; }
+	[ "$SDBOOT" = yes ] && { in_target /usr/sbin/orkalinux-disk-key setup || rc=1; }
+	in_target update-initramfs -u -k all || rc=1
+	if [ "$SDBOOT" = yes ]; then
+		in_target /usr/share/orkalinux/use-systemd-boot force || rc=1
+	fi
+	run "$HELPERS/calamares-sources-media" -u
+	run "$HELPERS/calamares-sources-final" || rc=1
+	in_target /usr/sbin/orkalinux-recovery-kernel
+	mkdir -p "${T:?}/var/lib/orkalinux"
+	chroot "${T:?}" dpkg-query -W -f='${Package}\n' > "${T:?}/var/lib/orkalinux/packages" 2>/dev/null
+	[ "$SDBOOT" = yes ] || in_target update-grub || rc=1
+	return $rc
+}
+
+do_reinstall() { # keep albo reset
+	local src="$WORK/system" need free split rc people d intro="" mode="$1" ERASE=no
+	if ! mount_target basic; then
+		wt --msgbox "$(fmt "$T_mount_bad" "$LOG")" 10 70
+		return
+	fi
+	split="$(fstab_mounts | awk '$2 ~ /^\/(usr|var|etc|opt|root|srv)$/ { print $2; exit }')"
+	if [ -n "$split" ]; then
+		umount_target
+		wt --msgbox "$(fmt "$T_split" "$split")" 10 70
+		return
+	fi
+	people="$(awk -F: '$3 >= 1000 && $3 < 60000 { n++ } END { print n + 0 }' "$T/etc/passwd" 2>/dev/null)"
+	[ "$mode" = reset ] && people=1
+	if [ "${people:-0}" -eq 0 ] || [ ! -s "$T/etc/shadow" ] || [ ! -s "$T/etc/fstab" ]; then
+		umount_target
+		wt --msgbox "$T_users" 10 70
+		return
+	fi
+	mkdir -p "$src"
+	mountpoint -q "$src" || mount -t squashfs -o loop,ro "$MEDIUM/live/filesystem.squashfs" "$src" 2>>"$LOG"
+	if [ ! -x "$src/usr/lib/systemd/systemd" ]; then
+		umount_target
+		wt --msgbox "$(fmt "$T_mount_bad" "$LOG")" 10 70
+		return
+	fi
+	clear; echo "$T_search"
+	clean_new
+	clean_trash
+	need=$(($(du -sxk "$src" | cut -f1) / 1048576 + 3))
+	free=$(($(df -k --output=avail "$T" | tail -n 1) / 1048576))
+	if [ "$free" -lt "$need" ]; then
+		umount_target
+		wt --msgbox "$(fmt "$T_space" "$need" "$free")" 10 70
+		return
+	fi
+	WIPE=no
+	if [ "$mode" = reset ]; then
+		WIPE=yes
+		if ! reset_ask "$T_reset_q\n\n$NAME"; then
+			umount_target
+			return
+		fi
+		[ "$ERASE" = yes ] && WIPE=erase
+	else
+		is_older && intro="$(fmt "$T_q_up" "$SYS_VER" "$USB_VER"; echo .)"
+		is_newer && intro="$(fmt "$T_q_old" "$SYS_VER" "$USB_VER"; echo .)"
+		intro="${intro%.}"  # kropka tylko po to, żeby $( ) nie zjadło pustej linii
+		if ! wt --defaultno --yesno "$intro$(fmt "$T_q" "$DEV")" 23 76 || ! wt --defaultno --yesno "$T_q2" 11 72; then
+			umount_target
+			return
+		fi
+	fi
+
+	log "=== $(date '+%F %T') reinstall $DEV (wipe: $WIPE)"
+	OLD="$T/orkalinux-old/$(date +%Y-%m-%d_%H-%M-%S)"
+	SDBOOT=no
+	[ -d "$T/boot/efi/loader/entries" ] && [ ! -d "$T/boot/grub" ] && SDBOOT=yes
+
+	hold_on
+	clear
+	mkdir -p "$NEW"
+	rsync -aHAX --no-inc-recursive --info=progress2 \
+		--exclude='/home/*' --exclude='/proc/*' --exclude='/sys/*' --exclude='/dev/*' \
+		--exclude='/run/*' --exclude='/tmp/*' --exclude='/boot/efi/*' --exclude='/lost+found' \
+		"$src/" "$NEW/" 2>>"$LOG" | stdbuf -oL tr '\r' '\n' \
+		| awk 'match($0, /[0-9]+%/) { p = substr($0, RSTART, RLENGTH - 1); if (p != last) { print p; fflush(); last = p } }' \
+		| whiptail --backtitle "$T_back" --title "OrkaLinux Recovery" --gauge "$T_copy" 8 70 0
+	rc=${PIPESTATUS[0]}
+	log "rsync: $rc"
+	clear; echo "$T_swap"
+	[ "$WIPE" = no ] && keep_wallpapers 2>>"$LOG"
+	if is_older && [ "$WIPE" = no ]; then
+		mkdir -p "$NEW/var/lib/orkalinux"
+		echo $((SYS_NUM / 100)) > "$NEW/var/lib/orkalinux/upgraded-from"
+	fi
+	NEWDIRS=""
+	for d in $SYSDIRS; do exists "$NEW/$d" && NEWDIRS="$NEWDIRS $d"; done
+	if [ "$rc" -ne 0 ] || ! keep_settings 2>>"$LOG" || { [ "$WIPE" = no ] && ! keep_users 2>>"$LOG"; } \
+		|| ! boot_copy "$T/boot" "$OLD/boot" 2>>"$LOG" || ! sync -f "$T" || ! write_state swap; then
+		to_trash "$OLD"
+		rmdir "$T/orkalinux-old" 2>/dev/null
+		clear_state
+		hold_off
+		umount_target
+		wt --msgbox "$(fmt "$T_undone" "$LOG")" 10 70
+		return
+	fi
+	finish_install
+}
+
+wipe_all() {
+	local own="$T/var/lib/orkalinux"
+	mkdir -p "$own"
+	: > "$own/first-run"
+	[ "$WIPE" = erase ] && echo erase > "$own/reset-running" || echo files > "$own/reset-running"
+	sync -f "$T"
+	write_state wipe || return 1
+	run /usr/sbin/orkalinux-reset files "$T" || return 1
+	if [ "$WIPE" = erase ]; then
+		run /usr/sbin/orkalinux-reset erase "$T" || return 1
+	fi
+	rm -f "${T:?}/var/lib/orkalinux/reset-running"
+}
+
+finish_install() {
+	local rc=0 text
+	if [ "$PENDING" = swap ]; then
+		if ! swap_in 2>>"$LOG" || ! write_state setup; then
+			undo_install
+			return
+		fi
+	fi
+	clear
+	printf '\033[1;44;97m %-78s\033[0m\n\n%s\n\n' "$T_back" "$T_conf"
+	if [ "$PENDING" != wipe ]; then
+		bind_system && setup_system || rc=1
+		[ "$WIPE" = no ] && cp "$LOG" "$T/var/log/orka-reinstall.log" 2>/dev/null
+	fi
+	if [ "$rc" -eq 0 ] && [ "$WIPE" != no ]; then
+		printf '\n%s\n\n' "$T_reset_work"
+		if ! wipe_all; then
+			umount_target
+			hold_off
+			wt --msgbox "$(fmt "$T_reset_fail" "$LOG")" 11 72
+			again=1
+			return
+		fi
+	fi
+	[ "$rc" -eq 0 ] && clear_state
+	umount_target
+	hold_off
+	if [ "$rc" -eq 0 ] && [ "$WIPE" != no ]; then
+		text="$T_reset_done"
+		lsblk -nspo FSTYPE "$DEV" | grep -q crypto_LUKS && text="$text\n\n$T_reset_disk"
+		wt --msgbox "$text" 18 74
+		systemctl reboot
+		sleep 30
+		return
+	fi
+	if [ "$rc" -eq 0 ]; then
+		wt --msgbox "$(fmt "$T_done" "${OLD#"$T"}")" 16 74
+		systemctl reboot
+		sleep 30
+	else
+		wt --msgbox "$(fmt "$T_half" "${OLD#"$T"}" "/var/log/orka-reinstall.log")" 13 74
+		again=1
+	fi
+}
+
+undo_install() {
+	local rc=0 k v
+	clear
+	printf '\033[1;44;97m %-78s\033[0m\n\n%s\n\n' "$T_back" "$T_undoing"
+	if [ "$PENDING" = legacy ]; then
+		[ -d "$T/boot/efi/loader/entries" ] && [ -s "$OLD/etc/kernel/cmdline" ] && [ ! -d "$OLD/boot/grub" ] && SDBOOT=yes
+	else
+		write_state undo
+	fi
+	if ! swap_out 2>>"$LOG"; then
+		umount_target
+		hold_off
+		wt --msgbox "$(fmt "$T_undo_half" "$T_undo" "$LOG")" 11 72
+		again=1
+		return
+	fi
+	bind_system || rc=1
+	in_target update-initramfs -u -k all || rc=1
+	if [ "$SDBOOT" = yes ]; then
+		for k in "$T"/boot/vmlinuz-*; do
+			[ -e "$k" ] || continue
+			v="${k##*/vmlinuz-}"
+			in_target kernel-install add "$v" "/boot/vmlinuz-$v" "/boot/initrd.img-$v" || rc=1
+		done
+	else
+		if [ -d /sys/firmware/efi ]; then
+			in_target grub-install --target=x86_64-efi --efi-directory=/boot/efi \
+				--bootloader-id=debian --force-extra-removable --recheck || rc=1
+		else
+			in_target grub-install "$(boot_disk)" || rc=1
+		fi
+		in_target update-grub || rc=1
+	fi
+	cp "$LOG" "$T/var/log/orka-reinstall.log" 2>/dev/null
+	to_trash "$OLD/boot"
+	rmdir "$OLD" "$T/orkalinux-old" 2>/dev/null
+	clear_state
+	umount_target
+	hold_off
+	again=1
+	if [ "$rc" -eq 0 ]; then
+		wt --msgbox "$T_undo_ok" 10 70
+		systemctl reboot
+		sleep 30
+	else
+		wt --msgbox "$(fmt "$T_undo_half" "$T_repair" "/var/log/orka-reinstall.log")" 11 72
+	fi
+}
+
+resume() {
+	if ! mount_target basic || [ -z "$PENDING" ]; then
+		umount_target
+		wt --msgbox "$(fmt "$T_mount_bad" "$LOG")" 10 70
+		return
+	fi
+	log "=== $(date '+%F %T') $1 po przerwaniu ($PENDING) $DEV"
+	RESUMED=1
+	hold_on
+	"$1"
+	RESUMED=""
+}
+
+choose_system() {
+	local items=() i pick base
+	DEV=""; SUB=""; NAME=""; SYS_VER=""; SYS_NUM=""; PENDING=""
+	[ -n "$SEARCHED" ] && clear
+	SEARCHED=1
+	unlock_disks
+	printf '\n%s\n' "$T_search"
+	find_systems
+	[ ${#SYSTEMS[@]} -eq 0 ] && return
+	pick=0
+	if [ ${#SYSTEMS[@]} -gt 1 ]; then
+		for i in "${!SYSTEMS[@]}"; do items+=("$i" "${SYSTEMS[i]##*|}"); done
+		pick="$(wt --notags --menu "$T_pick" 16 74 6 "${items[@]}")" || return
+	fi
+	IFS='|' read -r DEV SUB NAME <<< "${SYSTEMS[pick]}"
+	mkdir -p "$WORK/probe"
+	if mount -o "ro${SUB:+,subvol=$SUB}" "$DEV" "$WORK/probe" 2>/dev/null; then
+		read_state "$WORK/probe"
+		base="$WORK/probe"
+		[ -n "$PENDING" ] && [ -d "$WORK/probe/orkalinux-old/${OLD##*/}/etc" ] && base="$WORK/probe/orkalinux-old/${OLD##*/}"
+		[ -n "$CHOSEN" ] || use_lang "$(lang_of "$base")"
+		SYS_VER="$(version_name "$WORK/probe")"
+		SYS_NUM="$(version_num "$WORK/probe")"
+		if [ -z "$CHOSEN" ] && [ -s "$base/etc/default/keyboard" ]; then
+			cp "$base/etc/default/keyboard" /etc/default/keyboard
+			use_keyboard
+		fi
+		umount "$WORK/probe"
+	fi
+}
+
+choose_language() {
+	local pick layout
+	pick="$(wt --notags --menu "Language / Język" 17 44 8 \
+		en "English" pl "Polski" de "Deutsch" fr "Français" es "Español" it "Italiano" pt "Português" uk "Українська")" || return
+	CHOSEN="$pick"
+	use_lang "$pick"
+	case "$pick" in en) layout=us ;; pt) layout=br ;; uk) layout=us,ua ;; *) layout="$pick" ;; esac
+	sed -i "s/^XKBLAYOUT=.*/XKBLAYOUT=\"$layout\"/" /etc/default/keyboard 2>/dev/null
+	use_keyboard
+}
+
+[ -n "$ORKA_TEST" ] && return 0
+
+trap umount_target EXIT
+lsblk -lnpo FSTYPE | grep -q crypto_LUKS && choose_language
+choose_system
+while true; do
+	[ -n "$again" ] && { again=""; choose_system; }
+	items=()
+	if [ -n "$DEV" ] && [ -n "$PENDING" ]; then
+		prompt="$(fmt "$T_int" "$NAME")"
+		finish_label="$T_finish"
+		if [ "$WIPE" != no ]; then
+			prompt="$NAME\n\n$T_reset_int"
+			finish_label="$T_reset_go"
+		fi
+		case "$PENDING" in swap|setup|wipe) items+=(finish "$finish_label") ;; esac
+		[ "$PENDING" = wipe ] || items+=(undo "$T_undo")
+		[ "$PENDING" = legacy ] && items+=(repair "$T_repair")
+	elif [ -n "$DEV" ]; then
+		prompt="$(fmt "$T_menu" "$NAME")"
+		again_label="$T_reinstall"
+		is_older && again_label="$(fmt "$T_upgrade" "$USB_VER")"
+		items+=(repair "$T_repair" reinstall "$again_label" reset "$T_reset")
+	else
+		prompt="$T_none"
+	fi
+	items+=(again "$T_again" wifi "$(wifi_label)" shell "$T_shell" language "Language / Język" desktop "$T_desktop" reboot "$T_reboot" poweroff "$T_poweroff")
+	n=$((${#items[@]} / 2))
+	choice="$(wt --notags --nocancel --menu "$prompt" $((n + 12)) 76 "$n" "${items[@]}")" || continue
+	case "$choice" in
+		repair) do_repair ;;
+		reinstall) do_reinstall keep ;;
+		reset) do_reinstall reset ;;
+		finish) resume finish_install ;;
+		undo) resume undo_install ;;
+		again) choose_system ;;
+		wifi) do_wifi ;;
+		language) choose_language ;;
+		shell)
+			clear
+			[ -n "$DEV" ] && mount_target all && bind_system && echo "$T_hint"
+			echo
+			bash -l
+			umount_target
+			;;
+		desktop) clear; umount_target; systemctl --no-block isolate graphical.target; exit 0 ;;
+		reboot) clear; systemctl reboot; sleep 30 ;;
+		poweroff) clear; systemctl poweroff; sleep 30 ;;
+	esac
+done

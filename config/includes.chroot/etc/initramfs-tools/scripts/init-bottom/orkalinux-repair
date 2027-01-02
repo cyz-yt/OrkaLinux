@@ -1,0 +1,37 @@
+#!/bin/sh
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in
+	prereqs) prereqs; exit 0 ;;
+esac
+
+r="${rootmnt:-/root}"
+[ -d "$r/usr" ] || exit 0
+
+if [ ! -x "$r/usr/bin/plymouth" ] && command -v plymouth >/dev/null; then
+	plymouth quit
+fi
+
+missing=""
+for d in bin sbin lib lib64; do
+	if [ ! -e "$r/$d" ] && [ -d "$r/usr/$d" ]; then
+		missing="$missing $d"
+	fi
+done
+init=""
+if [ ! -x "$r/usr/sbin/init" ] && [ -x "$r/usr/lib/systemd/systemd" ]; then
+	init=yes
+fi
+[ -n "$missing$init" ] || exit 0
+
+mount -o remount,rw "$r" 2>/dev/null
+for d in $missing; do
+	rm -f "$r/$d"
+	ln -s "usr/$d" "$r/$d" && echo "OrkaLinux: /$d restored"
+done
+if [ -n "$init" ]; then
+	rm -f "$r/usr/sbin/init"
+	ln -s ../lib/systemd/systemd "$r/usr/sbin/init" && echo "OrkaLinux: /sbin/init restored"
+fi
+mount -o remount,ro "$r" 2>/dev/null
+exit 0

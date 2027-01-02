@@ -1,0 +1,70 @@
+#!/bin/sh
+FILE=/var/lib/orkalinux/login/Mode.qml
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
+
+saved() { # starszy plik nie ma motywu, czyli był zwykły fiolet
+	theme="$(sed -n 's/.*theme: "\([a-z]*\)".*/\1/p' "$FILE" 2>/dev/null)"
+	if grep -qs 'light: true' "$FILE"; then echo "light ${theme:-trench}"; else echo "dark ${theme:-trench}"; fi
+}
+style() { # styl konta po jasności tła okien
+	for f in "$CONF/kdeglobals" /etc/xdg/kdeglobals; do
+		awk -F'[=,]' '
+			/^\[/ { on = ($0 == "[Colors:Window]") }
+			on && $1 == "BackgroundNormal" && NF >= 4 { print ($2 + $3 + $4 > 384) ? "light" : "dark"; found = 1; exit }
+			END { exit !found }' "$f" 2>/dev/null && return
+	done
+	echo dark
+}
+theme() { # motyw po nazwie schematu kolorów, tak samo jak orkatheme.current()
+	for f in "$CONF/kdeglobals" "$CONF/kdedefaults/kdeglobals" /etc/xdg/kdeglobals; do
+		name="$(awk -F= '/^\[/ { on = ($0 == "[General]") } on && $1 == "ColorScheme" { print $2; exit }' "$f" 2>/dev/null)"
+		case "$name" in
+		'') continue ;;
+		OrkaLinuxLagoon*) echo lagoon ;;
+		OrkaLinuxCoral*) echo coral ;;
+		OrkaLinuxBasalt*) echo basalt ;;
+		*) echo trench ;;
+		esac
+		return
+	done
+	echo trench
+}
+plain_windows() {
+	[ -e "$CONF/orkalinux/plain-windows" ] || return 0
+	case "$(kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme)" in
+	orkalinux_*) ;;
+	*) return 0 ;;
+	esac
+	kwriteconfig6 --notify --file kwinrc --group org.kde.kdecoration2 --key library org.kde.breeze
+	kwriteconfig6 --notify --file kwinrc --group org.kde.kdecoration2 --key theme Breeze
+	dbus-send --session --type=method_call --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure
+}
+
+case "$1" in
+light|dark)
+	[ "$(id -u)" = 0 ] || { echo "Uruchom jako root" >&2; exit 1; }
+	case "${2:-trench}" in
+	trench|lagoon|coral|basalt) ;;
+	*) echo "Nie ma takiego motywu" >&2; exit 1 ;;
+	esac
+	umask 022
+	mkdir -p "${FILE%/*}"
+	[ "$1" = light ] && on=true || on=false
+	printf 'import QtQuick\nQtObject {\n\treadonly property bool light: %s\n\treadonly property string theme: "%s"\n}\n' \
+		"$on" "${2:-trench}" > "$FILE.new" && mv "$FILE.new" "$FILE"
+	;;
+sync)
+	sleep 2
+	plain_windows
+	for try in 1 2 3; do
+		now="$(style) $(theme)"
+		[ "$now" = "$(saved)" ] && exit 0
+		pkexec /usr/sbin/orkalinux-login-mode $now || exit 0
+		sleep 1
+	done
+	;;
+*)
+	echo "Użycie: orkalinux-login-mode light|dark [motyw] | sync" >&2
+	exit 1
+	;;
+esac

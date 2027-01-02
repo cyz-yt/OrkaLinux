@@ -1,0 +1,15 @@
+#!/bin/sh
+user=user
+for arg in $(cat /proc/cmdline); do
+	case "$arg" in
+		username=*|live-config.username=*) user="${arg#*=}" ;;
+	esac
+done
+
+home="/home/$user"
+[ -d "$home" ] || exit 0
+
+mkdir -p "$home/.config/autostart"
+printf '[Desktop Entry]\nType=Application\nName=Discover\nHidden=true\n' \
+	> "$home/.config/autostart/org.kde.discover.notifier.desktop"
+chown -R "$user:$user" "$home/.config"

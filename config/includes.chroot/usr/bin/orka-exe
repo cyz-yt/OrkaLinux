@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+import glob
+import os
+import shutil
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/share/orkalinux/lib")
+import orka
+from orka import Gtk
+from gi.repository import Gio, GLib, Pango
+
+APP = "com.usebottles.bottles"
+ICON = "application-x-ms-dos-executable"
+HOME = os.path.expanduser("~")
+DATA = os.path.join(HOME, ".var/app", APP, "data/bottles")
+GB = 1024 ** 3
+NEED_INSTALL = 7 * GB
+NEED_BOTTLE = 3 * GB
+
+TEXTS = {
+    "en": ("Windows program",
+           "{f} is a Windows program. On Linux it runs in Bottles.\n\n"
+           "Install Bottles? It takes about {s} and a few minutes, then the file opens by itself.",
+           "Bottles is installed, but it has not been used yet. Getting it ready takes about {s} "
+           "and a few minutes, then {f} opens by itself.",
+           "There is not enough space on the disk. Bottles needs about {s}, and {free} is free.",
+           "Install Bottles", "Get it ready", "Cancel",
+           "Getting Bottles ready. It takes a few minutes, please leave this window open.",
+           "Done.", "It didn't work. Check the internet connection and try again. Enter closes this window."),
+    "pl": ("Program z Windowsa",
+           "{f} to program z Windowsa. Na Linuksie działa w Bottles.\n\n"
+           "Zainstalować Bottles? Zajmie to około {s} i kilka minut, a potem plik otworzy się sam.",
+           "Bottles jest zainstalowany, ale nie był jeszcze używany. Przygotowanie zajmie około {s} "
+           "i kilka minut, a potem {f} otworzy się sam.",
+           "Na dysku jest za mało miejsca. Bottles potrzebuje około {s}, a wolne jest {free}.",
+           "Zainstaluj Bottles", "Przygotuj", "Anuluj",
+           "Przygotowuję Bottles. To potrwa kilka minut, nie zamykaj tego okna.",
+           "Gotowe.", "Nie udało się. Sprawdź internet i spróbuj jeszcze raz. Enter zamyka okno."),
+    "de": ("Windows-Programm",
+           "{f} ist ein Windows-Programm. Unter Linux läuft es in Bottles.\n\n"
+           "Bottles installieren? Das braucht etwa {s} und ein paar Minuten, danach öffnet sich die Datei von selbst.",
+           "Bottles ist installiert, wurde aber noch nicht benutzt. Die Vorbereitung braucht etwa {s} "
+           "und ein paar Minuten, danach öffnet sich {f} von selbst.",
+           "Auf der Festplatte ist zu wenig Platz. Bottles braucht etwa {s}, frei sind {free}.",
+           "Bottles installieren", "Vorbereiten", "Abbrechen",
+           "Bottles wird vorbereitet. Das dauert ein paar Minuten, lass dieses Fenster offen.",
+           "Fertig.", "Das hat nicht geklappt. Prüfe die Internetverbindung und versuch es nochmal. Enter schließt das Fenster."),
+    "fr": ("Programme Windows",
+           "{f} est un programme Windows. Sous Linux, il tourne dans Bottles.\n\n"
+           "Installer Bottles ? Il faut environ {s} et quelques minutes, puis le fichier s'ouvre tout seul.",
+           "Bottles est installé, mais n'a pas encore servi. Sa préparation prend environ {s} "
+           "et quelques minutes, puis {f} s'ouvre tout seul.",
+           "Il n'y a pas assez de place sur le disque. Bottles a besoin d'environ {s}, et {free} sont libres.",
+           "Installer Bottles", "Préparer", "Annuler",
+           "Préparation de Bottles. Ça prend quelques minutes, ne ferme pas cette fenêtre.",
+           "Terminé.", "Ça n'a pas marché. Vérifie la connexion internet et réessaie. Entrée ferme la fenêtre."),
+    "es": ("Programa de Windows",
+           "{f} es un programa de Windows. En Linux funciona dentro de Bottles.\n\n"
+           "¿Instalar Bottles? Ocupa unos {s} y tarda unos minutos; después el archivo se abre solo.",
+           "Bottles está instalado, pero aún no se ha usado. Prepararlo ocupa unos {s} "
+           "y tarda unos minutos; después {f} se abre solo.",
+           "No hay espacio suficiente en el disco. Bottles necesita unos {s} y quedan {free} libres.",
+           "Instalar Bottles", "Preparar", "Cancelar",
+           "Preparando Bottles. Tarda unos minutos, no cierres esta ventana.",
+           "Listo.", "No ha funcionado. Comprueba la conexión a internet e inténtalo otra vez. Intro cierra la ventana."),
+    "it": ("Programma per Windows",
+           "{f} è un programma per Windows. Su Linux funziona dentro Bottles.\n\n"
+           "Installare Bottles? Occupa circa {s} e ci vuole qualche minuto, poi il file si apre da solo.",
+           "Bottles è installato, ma non è ancora stato usato. Prepararlo occupa circa {s} "
+           "e ci vuole qualche minuto, poi {f} si apre da solo.",
+           "Non c'è abbastanza spazio sul disco. Bottles ha bisogno di circa {s} e ne restano {free}.",
+           "Installa Bottles", "Prepara", "Annulla",
+           "Preparo Bottles. Ci vuole qualche minuto, non chiudere questa finestra.",
+           "Fatto.", "Non ha funzionato. Controlla la connessione a internet e riprova. Invio chiude la finestra."),
+    "pt": ("Programa do Windows",
+           "{f} é um programa do Windows. No Linux ele roda no Bottles.\n\n"
+           "Instalar o Bottles? Ocupa cerca de {s} e leva alguns minutos, depois o arquivo abre sozinho.",
+           "O Bottles está instalado, mas ainda não foi usado. A preparação ocupa cerca de {s} "
+           "e leva alguns minutos, depois {f} abre sozinho.",
+           "Não há espaço suficiente no disco. O Bottles precisa de cerca de {s} e há {free} livres.",
+           "Instalar o Bottles", "Preparar", "Cancelar",
+           "Preparando o Bottles. Leva alguns minutos, não feche esta janela.",
+           "Pronto.", "Não deu certo. Verifique a internet e tente de novo. Enter fecha a janela."),
+    "uk": ("Програма для Windows",
+           "{f} — це програма для Windows. У Linux вона працює в Bottles.\n\n"
+           "Встановити Bottles? Потрібно близько {s} і кілька хвилин, а потім файл відкриється сам.",
+           "Bottles встановлено, але ним ще не користувалися. Підготовка займе близько {s} "
+           "і кілька хвилин, а потім {f} відкриється сам.",
+           "На диску замало місця. Bottles потребує близько {s}, а вільно {free}.",
+           "Встановити Bottles", "Підготувати", "Скасувати",
+           "Готую Bottles. Це займе кілька хвилин, не закривайте це вікно.",
+           "Готово.", "Не вийшло. Перевірте інтернет і спробуйте ще раз. Enter закриває вікно."),
+}
+
+
+def lang():
+    for var in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        code = os.environ.get(var, "")[:2]
+        if code:
+            return code if code in TEXTS else "en"
+    return "en"
+
+
+def installed():
+    try:
+        return subprocess.run(["flatpak", "info", APP], capture_output=True).returncode == 0
+    except OSError:
+        return False
+
+
+def has_bottle():
+    try:
+        with open(os.path.join(DATA, "data.yml"), encoding="utf-8") as f:
+            if "custom_bottles_path" in f.read():
+                return True
+    except OSError:
+        pass
+    return bool(glob.glob(os.path.join(DATA, "bottles/*/bottle.yml")))
+
+
+def is_open():
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        return bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
+                             GLib.Variant("(s)", (APP,)), None, 0, 5000, None).unpack()[0]
+    except GLib.Error:
+        return False
+
+
+def through_portal(path, whole_folder):
+    shared = os.path.dirname(path) if whole_folder else path
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        fds = Gio.UnixFDList.new()
+        fd = os.open(shared, os.O_PATH | os.O_CLOEXEC)
+        index = fds.append(fd)
+        os.close(fd)
+        flags = 1 | (8 if whole_folder else 0)
+        out, _ = bus.call_with_unix_fd_list_sync(
+            "org.freedesktop.portal.Documents", "/org/freedesktop/portal/documents",
+            "org.freedesktop.portal.Documents", "AddFull",
+            GLib.Variant("(ahusas)", ([index], flags, APP, ["read", "write"])),
+            GLib.VariantType("(asa{sv})"), 0, 5000, fds, None)
+        ids, extra = out.unpack()
+        mount = bytes(extra["mountpoint"]).rstrip(b"\0").decode()
+        return os.path.join(mount, ids[0], os.path.relpath(path, os.path.dirname(shared)))
+    except (GLib.Error, OSError, KeyError, IndexError):
+        return None
+
+
+def open_file(path):
+    args = ["flatpak", "run"]
+    if path:
+        folder = os.path.dirname(path)
+        whole = folder not in (HOME, "/")
+        hidden = folder.startswith("/run/") and not folder.startswith("/run/media/")
+        shared = through_portal(path, whole) if not whole or hidden or is_open() else None
+        if shared:
+            args += [APP, shared]
+        else:
+            args += ["--filesystem=" + folder.replace("\\", "\\\\").replace(":", "\\:"), APP, path]
+    else:
+        args += [APP]
+    os.execvp("flatpak", args)
+
+
+class Ask(Gtk.Window):
+    def __init__(self, texts, text, ok):
+        GLib.set_prgname("orka-exe")
+        super().__init__(title=texts[0])
+        self.answer = False
+        orka.load_css()
+        orka.set_gtk_dark(orka.is_dark_mode())
+        self.get_style_context().add_class("orka")
+        self.set_icon_name(ICON)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_default_size(560, -1)
+        self.set_resizable(False)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.pack_start(orka.hero(texts[0], "Bottles", ICON, height=120), False, False, 0)
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
+        for side in ("top", "bottom", "start", "end"):
+            getattr(body, "set_margin_" + side)(24)
+        message = orka.label(text, "sheet-text", wrap=True)
+        message.set_max_width_chars(60)
+        message.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        body.pack_start(message, False, False, 0)
+        row = Gtk.Box(spacing=8)
+        row.set_halign(Gtk.Align.END)
+        if ok:
+            row.pack_start(orka.button(texts[6], "ghost", self.done, False), False, False, 0)
+        main_button = orka.button(ok or "OK", "primary", self.done, bool(ok))
+        row.pack_start(main_button, False, False, 0)
+        body.pack_start(row, False, False, 0)
+        box.pack_start(body, True, True, 0)
+        self.add(box)
+        self.connect("key-press-event", lambda _w, e: self.done(False) if e.keyval == orka.Gdk.KEY_Escape else None)
+        self.connect("destroy", Gtk.main_quit)
+        self.show_all()
+        main_button.grab_focus()
+
+    def done(self, answer):
+        self.answer = answer
+        self.destroy()
+
+
+def ask(texts, text, ok):
+    window = Ask(texts, text, ok)
+    Gtk.main()
+    return window.answer
+
+
+def prepare(texts, with_install):
+    new = (f"flatpak run --command=bottles-cli {APP} new --bottle-name Windows --environment application")
+    steps = f"clear; echo {orka.shlex.quote(texts[7])}; {new} >/dev/null 2>&1; true"
+    command = f"{{ {steps}; }}"
+    if with_install:
+        command = f"{{ flatpak install -y --system flathub {APP} && {command}; }}"
+    loop = GLib.MainLoop()
+    if orka.run_in_terminal(None, command, {"term_done": texts[8], "term_failed": texts[9]}, on_exit=loop.quit):
+        loop.run()
+
+
+def main():
+    paths = [os.path.abspath(f) for f in sys.argv[1:] if f]
+    path = paths[0] if paths else None
+    have = installed()
+    if have and has_bottle():
+        open_file(path)
+    texts = TEXTS[lang()]
+    need = NEED_BOTTLE if have else NEED_INSTALL
+    free = min(shutil.disk_usage("/").free, shutil.disk_usage(HOME).free)
+    size = f"{need // GB} {'Go' if lang() == 'fr' else 'ГБ' if lang() == 'uk' else 'GB'}"
+    if free < need:
+        ask(texts, texts[3].format(s=size, free=orka.human_size(free)), None)
+        return
+    name = os.path.basename(path) if path else "Bottles"
+    if ask(texts, texts[2 if have else 1].format(f=name, s=size), texts[5 if have else 4]):
+        prepare(texts, not have)
+        if installed():
+            open_file(path)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,34 @@
+#!/bin/sh
+if [ ! -e "/usr/lib/modules/$(uname -r)/modules.dep" ] && [ -x /usr/sbin/orkalinux-recovery-kernel ]; then
+	mount -o remount,rw / 2>/dev/null
+	/usr/sbin/orkalinux-recovery-kernel restore-modules
+	mount -o remount,ro / 2>/dev/null
+fi
+
+mkdir -p /run/systemd/system
+for u in emergency.service emergency.target; do
+	ln -sf /dev/null "/run/systemd/system/$u" 2>/dev/null
+done
+
+for s in /usr/lib/systemd/systemd /lib/systemd/systemd /usr/sbin/init; do
+	[ -x "$s" ] && exec "$s" "$@"
+done
+
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin TERM=linux HOME=/root ORKA_NOSYSTEMD=1
+mount -t proc proc /proc 2>/dev/null
+mount -t sysfs sys /sys 2>/dev/null
+mount -t devtmpfs dev /dev 2>/dev/null
+mkdir -p /dev/pts
+mount -t devpts devpts /dev/pts 2>/dev/null
+mount -o remount,rw / 2>/dev/null
+mountpoint -q /run 2>/dev/null || mount -t tmpfs tmpfs /run 2>/dev/null
+mount -a 2>/dev/null
+if [ -x /usr/bin/udevadm ]; then
+	[ -x /usr/lib/systemd/systemd-udevd ] && /usr/lib/systemd/systemd-udevd --daemon 2>/dev/null
+	udevadm trigger --action=add 2>/dev/null
+	udevadm settle --timeout=15 2>/dev/null
+fi
+while :; do
+	setsid -cw /bin/bash /usr/sbin/orka-recovery </dev/tty1 >/dev/tty1 2>&1
+	sleep 1
+done

@@ -1,0 +1,29 @@
+#!/bin/sh
+set -e
+
+. ./orkalinux.conf
+
+security="http://security.debian.org/debian-security/"
+
+lb config noauto \
+	--distribution trixie \
+	--architectures amd64 \
+	--archive-areas "main contrib non-free non-free-firmware" \
+	--binary-images iso-hybrid \
+	--debian-installer none \
+	--security true \
+	--mirror-chroot-security "$security" \
+	--mirror-binary-security "$security" \
+	--parent-mirror-chroot-security "$security" \
+	--parent-mirror-binary-security "$security" \
+	--updates true \
+	--backports true \
+	--firmware-chroot true \
+	--memtest none \
+	--zsync false \
+	--iso-application "$ORKA_NAME" \
+	--iso-publisher "_inc0gnit0" \
+	--iso-volume "$ORKA_NAME $ORKA_VERSION" \
+	--image-name "$ORKA_NAME-$ORKA_VERSION" \
+	--bootappend-live "boot=live components noeject quiet splash systemd.condition_needs_update=0 username=orka hostname=orkalinux locales=en_US.UTF-8 keyboard-layouts=us timezone=Europe/Warsaw" \
+	"${@}"

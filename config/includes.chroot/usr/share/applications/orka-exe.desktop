@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Windows program (Bottles)
+Name[pl]=Program z Windowsa (Bottles)
+Name[de]=Windows-Programm (Bottles)
+Name[fr]=Programme Windows (Bottles)
+Name[es]=Programa de Windows (Bottles)
+Name[it]=Programma per Windows (Bottles)
+Name[pt]=Programa do Windows (Bottles)
+Name[uk]=Програма для Windows (Bottles)
+Exec=orka-exe %f
+Icon=application-x-ms-dos-executable
+NoDisplay=true
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/vnd.microsoft.portable-executable;application/x-msi;application/x-ms-shortcut;

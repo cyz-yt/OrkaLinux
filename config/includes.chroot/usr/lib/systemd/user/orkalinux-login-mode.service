@@ -1,0 +1,11 @@
+[Unit]
+Description=OrkaLinux: login screen in the same colours as the desktop
+After=graphical-session.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+ExecStart=/usr/sbin/orkalinux-login-mode sync
+
+[Install]
+WantedBy=graphical-session.target

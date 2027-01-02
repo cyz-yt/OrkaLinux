@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="@LANG@">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070830" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f3f5ff" media="(prefers-color-scheme: light)">
+<meta name="color-scheme" content="dark light">
+<title>Orka Drop</title>
+<link rel="icon" href="logo.svg">
+<style>
+:root { --bg: #070b26; --text: #fff; --dim: #ffffff94; --card: #ffffff0d; --line: #ffffff1c; --field: #ffffff10; --soft: #ffffff1f;
+  --head: #9aa5ff; --ok: #3ddc97; --bad: #ff8098; --sub: #c3c8e6; --banner: #070830; }
+@media (prefers-color-scheme: light) {
+  :root { --bg: #f3f5ff; --text: #14173a; --dim: #14173a99; --card: #fff; --line: #14173a1a; --field: #14173a0a; --soft: #14173a12;
+    --head: #4a45d8; --ok: #0b8a57; --bad: #c62348; --sub: #454a78; --banner: #f3f5ff; }
+}
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+body { background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, sans-serif; min-height: 100vh; min-height: 100dvh;
+  padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+header { position: relative; overflow: hidden; background: var(--banner); padding: calc(30px + env(safe-area-inset-top)) 20px 32px; }
+header canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.who { position: relative; max-width: 620px; margin: auto; display: flex; align-items: center; gap: 14px; }
+.who img { width: 62px; height: 62px; flex: none; }
+h1 { font-size: 26px; line-height: 1.2; } .who p { color: var(--sub); font-size: 14px; }
+.who b { color: var(--text); font-weight: 600; word-break: break-word; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 7px; vertical-align: 1px; animation: pulse 2.4s infinite; }
+.off .dot { background: var(--bad); animation: none; }
+main { max-width: 620px; margin: auto; padding: 18px; }
+h2 { font-size: 14px; color: var(--head); margin: 28px 2px 10px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 13px 15px; margin-bottom: 10px; }
+.new { animation: rise .45s cubic-bezier(.2, .9, .3, 1.15) both; }
+
+.send { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  color: #fff; height: 212px; border-radius: 26px; background: linear-gradient(160deg, #14157c, #2a1c9e); box-shadow: 0 14px 34px #2c2cff4d; transition: transform .15s; }
+.send:active { transform: scale(.98); } .send.over { outline: 3px solid #a9b2ff; }
+.send:focus-within { outline: 3px solid #a9b2ff; outline-offset: 2px; }
+.send canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.send > :not(canvas):not(input) { position: relative; }
+.send svg { width: 46px; height: 46px; margin-bottom: 8px; animation: bob 3.2s ease-in-out infinite; }
+.send span { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; } .send small { font-size: 14px; color: #ffffffd9; font-variant-numeric: tabular-nums; }
+input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.wide { display: flex; align-items: center; justify-content: center; gap: 9px; background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 13px; margin: 10px 0 12px; font-weight: 600; }
+.wide svg { width: 21px; height: 21px; } .wide:active, .soft:active { filter: brightness(1.3); }
+.wide:focus-within { outline: 2px solid var(--head); }
+
+textarea { display: block; width: 100%; min-height: 76px; background: var(--field); color: inherit; border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px;
+  font: inherit; resize: vertical; }
+textarea:focus { outline: 2px solid var(--head); outline-offset: 0; }
+button { font: inherit; font-weight: 600; color: #fff; background: linear-gradient(90deg, #3344ff, #6a35ff); border: 0; border-radius: 12px; padding: 11px 20px; }
+.soft { color: inherit; background: var(--soft); border-radius: 12px; padding: 10px 15px; text-decoration: none; font-weight: 600; white-space: nowrap; }
+.tools { display: flex; align-items: center; gap: 10px; margin-top: 11px; flex-wrap: wrap; }
+.round { flex: none; width: 40px; height: 40px; padding: 0; border-radius: 50%; color: inherit; background: var(--soft); font-size: 18px; line-height: 40px; }
+.row { display: flex; align-items: center; gap: 12px; } .row > div { flex: 1; min-width: 0; }
+.type { flex: none; width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; color: #fff; font-size: 11px; font-weight: 700; object-fit: cover; }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.dim { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; } .ok { color: var(--ok); font-size: 13px; } .bad { color: var(--bad); font-size: 13px; }
+.bar { height: 6px; border-radius: 3px; background: var(--soft); margin-top: 8px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, #2f6bff, #9a5dff); transition: width .2s; }
+#shared-text { white-space: pre-wrap; word-break: break-word; user-select: text; -webkit-user-select: text; }
+#lost { display: none; position: sticky; top: 0; z-index: 5; background: #8c1d3a; color: #fff; padding: 12px 18px; text-align: center; font-size: 14px; }
+[hidden] { display: none !important; }
+@keyframes rise { from { opacity: 0; transform: translateY(16px) scale(.97); } }
+@keyframes bob { 50% { transform: translateY(-6px); } }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 #3ddc9780; } 70%, 100% { box-shadow: 0 0 0 9px #3ddc9700; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header><canvas id="banner"></canvas>
+<div class="who"><img src="logo.svg" alt=""><div><h1>Orka Drop</h1><p><i class="dot"></i><span id="t-sub"></span> <b id="host"></b></p></div></div></header>
+<div id="lost" role="alert"></div>
+<main>
+<label class="send" id="send"><canvas id="water"></canvas>
+<svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M24 4C31 14 39 21 39 30a15 15 0 0 1-30 0C9 21 17 14 24 4Z" fill="#ffffff26"/><path d="M24 38V23m-6.500 6L24 22.500 30.500 29"/></svg>
+<span id="t-send" aria-live="polite"></span><small id="t-send-d"></small><input type="file" id="files" multiple></label>
+<label class="wide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8.500A2 2 0 0 1 5 6.500h2.500L9 4h6l1.500 2.500H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="3.600"/></svg>
+<span id="t-photo"></span><input type="file" id="photo" accept="image/*" capture="environment"></label>
+<div id="queue"></div>
+<h2 id="t-from"></h2>
+<div class="card" id="text-card" hidden><div id="shared-text"></div>
+<div class="tools"><button class="soft" id="copy"></button><a class="soft" id="open" target="_blank" rel="noopener noreferrer"></a></div></div>
+<div id="list"></div>
+<h2 id="t-text"></h2>
+<div class="card"><textarea id="text"></textarea><div class="tools"><button id="send-text"></button><span id="text-ok" class="ok" role="status"></span></div></div>
+</main>
+<script>
+const T = @TEXTS@, $ = id => document.getElementById(id);
+const label = () => { $("t-send").textContent = T.send; $("t-send-d").textContent = T.send_d; };
+label();
+$("t-sub").textContent = T.sub; $("host").textContent = T.host; $("t-photo").textContent = T.photo;
+$("t-text").textContent = T.text; $("text").placeholder = T.text_d; $("text").setAttribute("aria-label", T.text_d); $("send-text").textContent = T.text_btn;
+$("t-from").textContent = T.from; $("copy").textContent = T.copy; $("open").textContent = T.open;
+
+const size = n => { const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0; while (n >= 1000 && i < 4) { n /= 1000; i++; } return (i && n < 100 ? n.toFixed(1) : Math.round(n)) + " " + u[i]; };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+const still = matchMedia("(prefers-reduced-motion: reduce)"), light = matchMedia("(prefers-color-scheme: light)");
+
+const LAYERS = [[1.02, 2.9], [.9, 2.35], [.78, 1.9], [.665, 1.52], [.55, 1.2], [.44, .93], [.33, .7]];
+const DARK = ["#8f70ff", "#6b4fff", "#4d3df2", "#372fcc", "#2422a6", "#15157a", "#0c0d52", "#070830"];
+const LIGHT = ["#8f99f7", "#a3adfc", "#b5befe", "#c7cdff", "#d7dcff", "#e5e8ff", "#f0f1ff", "#f8f9ff"];
+
+function fit(canvas) {
+  const k = Math.min(devicePixelRatio || 1, 2), w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * k) || canvas.height !== Math.round(h * k)) { canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); }
+  const c = canvas.getContext("2d");
+  c.setTransform(k, 0, 0, k, 0, 0);
+  return [c, w, h];
+}
+
+function banner(time) {
+  const [c, w, h] = fit($("banner")), colors = light.matches ? LIGHT : DARK, t = time * .3;
+  c.fillStyle = colors[0]; c.fillRect(0, 0, w, h);
+  LAYERS.forEach(([rx, ry], i) => {
+    const p = new Path2D();
+    for (let s = 0; s < 96; s++) {
+      const a = s * Math.PI / 48;
+      const r = 1 + .05 * Math.sin(3 * a + i * .55 + t) + .035 * Math.sin(5 * a - i * .8 - t * 1.3) + .018 * Math.sin(8 * a + i * 1.4 + t * .8);
+      p.lineTo(w * .2 + rx * w * r * Math.cos(a), h * .5 + ry * h * r * Math.sin(a));
+    }
+    p.closePath();
+    c.save();
+    c.fillStyle = colors[i + 1]; c.fill(p); c.clip(p);
+    c.translate(-3, 3);
+    for (const [width, alpha] of [[26, .07], [17, .09], [9, .13]]) {
+      c.lineWidth = width; c.strokeStyle = light.matches ? `rgba(41,46,143,${alpha * .75})` : `rgba(0,0,13,${alpha})`; c.stroke(p);
+    }
+    c.restore();
+    c.lineWidth = 1; c.strokeStyle = light.matches ? "#ffffffe6" : "#ccccff3d"; c.stroke(p);
+  });
+}
+
+const REST = .2;
+let level = REST, goal = REST;
+const bubbles = Array.from({ length: 14 }, () => ({ x: Math.random(), y: Math.random(), r: 1.5 + Math.random() * 3.5, v: .15 + Math.random() * .25 }));
+function water(time, step) {
+  const [c, w, h] = fit($("water"));
+  level += (goal - level) * Math.min(1, step * 3.5);
+  c.clearRect(0, 0, w, h);
+  const top = h * (1 - level * 1.08), sending = goal !== REST;
+  [[.9, 9, 0, "#5a4bff80"], [1.25, 7, 2, null]].forEach(([speed, height, shift, color]) => {
+    const wave = x => top + Math.sin(x / w * 7 + time * speed * 1.6 + shift) * height + Math.sin(x / w * 13 - time * speed) * height * .4;
+    c.beginPath(); c.moveTo(0, h);
+    for (let x = 0; x <= w + 6; x += 6) c.lineTo(x, wave(x));
+    c.lineTo(w, h); c.closePath();
+    if (!color) { color = c.createLinearGradient(0, top, w, h); color.addColorStop(0, "#2f62ff"); color.addColorStop(1, "#7a35f5"); }
+    c.fillStyle = color; c.fill();
+  });
+  c.fillStyle = "#ffffff3d";
+  for (const b of bubbles) {
+    b.y -= b.v * step * (sending ? 2.2 : .5);
+    if (b.y < 0) { b.y = 1; b.x = Math.random(); }
+    const y = top + 14 + b.y * (h - top);
+    if (y < h) { c.beginPath(); c.arc(b.x * w + Math.sin(time * 2 + b.r * 9) * 4, y, b.r, 0, 7); c.fill(); }
+  }
+}
+
+let before = 0;
+function frame(ms) {
+  requestAnimationFrame(frame);
+  if (ms - before < 30) return;          // ok. 30 klatek na sekundę, żeby nie męczyć baterii
+  const step = Math.min(.1, (ms - before) / 1000);
+  before = ms;
+  const time = still.matches ? 0 : ms / 1000;
+  if (scrollY < $("banner").clientHeight) banner(time);
+  water(time, still.matches ? 1 : step);
+}
+requestAnimationFrame(frame);
+
+const KINDS = [[/^(jpe?g|png|gif|webp|heic|heif|svg|bmp|avif)$/, "#e0457b"], [/^(mp4|mov|mkv|webm|avi|3gp)$/, "#8a4dff"], [/^(mp3|flac|wav|ogg|m4a|opus)$/, "#0f9d8a"],
+  [/^(zip|rar|7z|gz|xz|tar|zst)$/, "#c97a10"], [/^(pdf)$/, "#d63a3a"], [/^(deb|apk|exe|iso|appimage|msi)$/, "#2f7de0"]];
+function badge(name, file) {
+  const ext = (name.match(/\.([a-z0-9]{1,8})$/i) || ["", ""])[1].toLowerCase();
+  const tile = el("div", "type", ext.slice(0, 4).toUpperCase() || "?");
+  tile.style.background = (KINDS.find(k => k[0].test(ext)) || [0, "#5560c8"])[1];
+  tile.style.flex = "none";
+  if (file && file.type.startsWith("image/") && file.size < 3e7) {
+    const img = el("img", "type"), url = URL.createObjectURL(file);
+    img.alt = "";
+    img.onload = () => { tile.replaceWith(img); URL.revokeObjectURL(url); };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+  }
+  return tile;
+}
+
+let waiting = [], busy = null, batch = null;
+function add(files) {
+  for (const file of files) {
+    const job = { file, card: el("div", "card row new"), state: el("div", "dim", size(file.size)), bar: el("div", "bar"), fill: el("i"), button: el("button", "round") };
+    const info = el("div");
+    job.bar.append(job.fill); info.append(el("div", "name", file.name), job.state, job.bar);
+    job.card.append(badge(file.name, file), info, job.button);
+    $("queue").prepend(job.card);
+    enqueue(job);
+  }
+  next();
+}
+function enqueue(job) {
+  if (!batch) batch = { total: 0, done: 0, count: 0, sent: 0, bad: 0, start: performance.now() };
+  batch.total += job.file.size; batch.count++;
+  job.state.className = "dim"; job.state.textContent = size(job.file.size); job.fill.style.width = 0; job.bar.hidden = false; job.button.hidden = false;
+  job.button.textContent = "\u2715"; job.button.setAttribute("aria-label", T.cancel);
+  job.button.onclick = () => {
+    if (busy === job) return job.x.abort();
+    waiting = waiting.filter(j => j !== job);
+    batch.total -= job.file.size; batch.count--;
+    job.card.remove();
+  };
+  waiting.push(job);
+}
+function next() {
+  if (busy) return;
+  if (!waiting.length) return finish();
+  const job = busy = waiting.shift(), x = job.x = new XMLHttpRequest();
+  const end = (ok, text) => {
+    busy = null;
+    batch.done += job.file.size; batch.sent++; if (!ok) batch.bad++;
+    job.state.textContent = text; job.state.className = ok ? "ok" : "bad"; job.bar.hidden = true;
+    if (ok) job.button.hidden = true;
+    else { job.button.textContent = "\u21bb"; job.button.setAttribute("aria-label", T.retry); job.button.onclick = () => { enqueue(job); next(); }; }
+    next();
+  };
+  x.open("POST", "file?name=" + encodeURIComponent(job.file.name));
+  x.upload.onprogress = e => {
+    job.fill.style.width = (100 * e.loaded / (e.total || 1)) + "%";
+    job.state.textContent = size(e.loaded) + " / " + size(job.file.size);
+    progress(e.loaded);
+  };
+  x.onload = () => end(x.status === 200, x.status === 200 ? T.done : x.status === 507 ? T.full : x.status === 404 ? T.old : T.failed);
+  x.onerror = () => end(false, T.failed);
+  x.onabort = () => { busy = null; batch.total -= job.file.size; batch.count--; job.card.remove(); next(); };
+  progress(0);
+  x.send(job.file);
+}
+function progress(loaded) {
+  const part = batch.total ? Math.min(1, (batch.done + loaded) / batch.total) : 1, seconds = (performance.now() - batch.start) / 1000;
+  goal = Math.max(.04, part);
+  $("t-send").textContent = Math.floor(part * 100) + "%";
+  $("t-send-d").textContent = (batch.count > 1 ? Math.min(batch.sent + 1, batch.count) + " / " + batch.count + " \u00b7 " : "")
+    + (seconds > .5 ? size((batch.done + loaded) / seconds) + "/s" : "\u2026");
+}
+let back;
+function finish() {
+  const good = batch && batch.count && !batch.bad;
+  batch = null;
+  clearTimeout(back);
+  const rest = () => { if (!batch) { goal = REST; label(); } };
+  if (!good) return rest();
+  goal = 1; $("t-send").textContent = T.done; $("t-send-d").textContent = "";
+  if (navigator.vibrate) navigator.vibrate(40);
+  back = setTimeout(rest, 1800);
+}
+for (const id of ["files", "photo"]) $(id).onchange = e => { add([...e.target.files]); e.target.value = ""; };
+
+addEventListener("dragover", e => { e.preventDefault(); $("send").classList.add("over"); });
+addEventListener("dragleave", e => { if (!e.relatedTarget) $("send").classList.remove("over"); });
+addEventListener("drop", e => { e.preventDefault(); $("send").classList.remove("over"); add([...e.dataTransfer.files]); });
+
+$("send-text").onclick = async () => {
+  const text = $("text").value.trim();
+  if (!text) return $("text").focus();
+  try {
+    const r = await fetch("text", { method: "POST", body: text });
+    if (!r.ok) throw 0;
+    $("text").value = ""; $("text-ok").textContent = T.text_ok; $("text-ok").className = "ok";
+  } catch { $("text-ok").textContent = T.failed; $("text-ok").className = "bad"; }
+  setTimeout(() => $("text-ok").textContent = "", 3000);
+};
+
+$("copy").onclick = () => {
+  const range = document.createRange(), marked = getSelection();
+  range.selectNodeContents($("shared-text")); marked.removeAllRanges(); marked.addRange(range);
+  if (!document.execCommand("copy")) return;     // zostaje zaznaczone, można skopiować palcem
+  marked.removeAllRanges();
+  $("copy").textContent = T.copied;
+  setTimeout(() => $("copy").textContent = T.copy, 1500);
+};
+
+let last = "", known = new Set();
+async function refresh() {
+  let problem = "";
+  try {
+    const r = await fetch("list");
+    if (r.status === 404) problem = T.old;
+    else if (!r.ok) throw 0;
+    else {
+      const body = await r.text();
+      if (body !== last) { last = body; show(JSON.parse(body)); }
+    }
+  } catch { if (!busy) problem = T.lost; }
+  $("lost").textContent = problem; $("lost").style.display = problem ? "block" : "none";
+  document.body.classList.toggle("off", !!problem);
+}
+function show(data) {
+  $("text-card").hidden = !data.text;
+  $("shared-text").textContent = data.text;
+  const link = /^https?:\/\/\S+$/i.test(data.text);
+  $("open").hidden = !link;
+  if (link) $("open").href = data.text; else $("open").removeAttribute("href");
+  $("list").replaceChildren(...data.files.map(f => {
+    const card = el("div", "card row" + (known.has(f.id) ? "" : " new")), info = el("div"), get = el("a", "soft", T.get);
+    known.add(f.id);
+    info.append(el("div", "name", f.name), el("div", "dim", size(f.size)));
+    get.href = "get?id=" + f.id; get.download = f.name;
+    card.append(badge(f.name), info, get);
+    return card;
+  }));
+  if (!data.files.length && !data.text) $("list").append(el("div", "card dim", T.empty));
+}
+refresh();
+setInterval(refresh, 2500);
+</script>
+</body>
+</html>

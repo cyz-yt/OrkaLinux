@@ -1,0 +1,13 @@
+[Unit]
+Description=Get the matching NVIDIA driver for Flathub apps
+After=orkalinux-nvidia-fallback.service NetworkManager.service
+ConditionPathExists=/sys/module/nvidia/version
+
+[Service]
+Type=exec
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/usr/sbin/orkalinux-nvidia-install --flatpak
+
+[Install]
+WantedBy=graphical.target

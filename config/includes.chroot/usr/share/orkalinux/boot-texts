@@ -1,0 +1,13 @@
+lang="$(sed -n 's/^LANG=//p' /etc/default/locale 2>/dev/null | tail -n 1 | tr -d "\"'" | cut -c1-2)"
+[ "$lang" = uk ] && [ -n "$BOOT_ASCII" ] && lang=en
+case "$lang" in
+	pl) T_uefi="Ustawienia UEFI" ;;
+	de) T_uefi="UEFI-Einstellungen" ;;
+	fr) T_uefi="Paramètres UEFI" ;;
+	es) T_uefi="Configuración UEFI" ;;
+	it) T_uefi="Impostazioni UEFI" ;;
+	pt) T_uefi="Configurações UEFI" ;;
+	uk) T_uefi="Налаштування UEFI" ;;
+	*) T_uefi="UEFI settings" ;;
+esac
+T_recovery="OrkaLinux Recovery"

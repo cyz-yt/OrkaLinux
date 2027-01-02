@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "_inc0gnit0"
+            }
+        ],
+        "Id": "OrkaLinux-Lagoon",
+        "Name": "Lagoon OrkaLinux"
+    },
+    "KPackageStructure": "Wallpaper/Images"
+}

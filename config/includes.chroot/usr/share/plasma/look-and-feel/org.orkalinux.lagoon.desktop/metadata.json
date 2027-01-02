@@ -1,0 +1,21 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "_inc0gnit0"
+            }
+        ],
+        "Category": "",
+        "Description": "Dark OrkaLinux Lagoon: turquoise colours, round window buttons",
+        "Description[pl]": "Ciemny OrkaLinux Lagoon: turkusowe kolory, okrągłe przyciski okien",
+        "Id": "org.orkalinux.lagoon.desktop",
+        "License": "GPL-3.0-or-later",
+        "Name": "OrkaLinux Lagoon Dark",
+        "Name[pl]": "OrkaLinux Lagoon (ciemny)",
+        "Version": "1",
+        "Website": "https://github.com/cyz-yt/OrkaLinux"
+    },
+    "X-Plasma-APIVersion": "2",
+    "X-Plasma-MainScript": "defaults"
+}

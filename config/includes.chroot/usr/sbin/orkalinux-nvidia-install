@@ -1,0 +1,299 @@
+#!/bin/sh
+set -u
+SOURCES=/etc/apt/sources.list.d/orkalinux-nvidia.sources
+PIN=/etc/apt/preferences.d/orkalinux-nvidia.pref
+OPTIONS=/etc/modprobe.d/orkalinux-nvidia.conf
+SERVICES="orkalinux-nvidia-fallback.service orkalinux-nvidia-flatpak.service"
+WAIT="-o DPkg::Lock::Timeout=300"
+
+card() {
+	found=none
+	for d in /sys/bus/pci/devices/*; do
+		[ "$(cat "$d/vendor" 2>/dev/null)" = 0x10de ] || continue
+		case "$(cat "$d/class")" in 0x03*) ;; *) continue ;; esac
+		id=$(($(cat "$d/device")))
+		if [ "$id" -ge $((0x1e00)) ]; then
+			found=new
+		elif [ "$id" -ge $((0x1340)) ]; then
+			[ "$found" = new ] || found=legacy
+		elif [ "$found" = none ]; then
+			found=old
+		fi
+	done
+	echo "$found"
+}
+
+flatpak_driver() { # wersja
+	[ -n "$(flatpak list --system --app --columns=application 2>/dev/null)" ] || return 0
+	have="$(flatpak list --system --runtime --columns=application)"
+	for part in GL GL32; do
+		name="org.freedesktop.Platform.$part.nvidia-$(echo "$1" | sed 's/-.*//; s/\./-/g')"
+		echo "$have" | grep -q "^org\.freedesktop\.Platform\.$part\.default" || continue
+		echo "$have" | grep -qx "$name" && continue
+		flatpak install --system -y --noninteractive flathub "$name"
+	done
+}
+
+job=install
+case "${1:-}" in
+	--card) card; exit 0 ;;
+	--boot)
+		modprobe nvidia 2>/dev/null || modprobe nouveau
+		exit 0
+		;;
+	--flatpak)
+		nm-online -q -t 600 || exit 0
+		case "$(busctl get-property org.freedesktop.NetworkManager /org/freedesktop/NetworkManager org.freedesktop.NetworkManager Metered 2>/dev/null)" in
+			"u 1"|"u 3") exit 0 ;;
+		esac
+		flatpak_driver "$(cat /sys/module/nvidia/version)"
+		exit 0
+		;;
+	--remove) job=remove; shift ;;
+esac
+lang="${1:-en}"
+kind="${2:-}"
+
+msg() { # po polsku, angielsku, niemiecku, francusku
+	case "$lang" in
+		pl*) printf '%s\n' "$1" ;;
+		de*) printf '%s\n' "$3" ;;
+		fr*) printf '%s\n' "$4" ;;
+		*) printf '%s\n' "$2" ;;
+	esac
+}
+
+if [ "$(id -u)" -ne 0 ]; then
+	msg "Uruchom przez sudo." "Run it with sudo." "Starte es mit sudo." "Lance-le avec sudo."
+	exit 1
+fi
+if [ $job = install ] && [ -d /run/live/medium ]; then
+	msg "W wersji live sterownik zniknąłby po restarcie – najpierw zainstaluj OrkaLinux." \
+		"In the live system the driver would be gone after a restart – install OrkaLinux first." \
+		"Im Live-System wäre der Treiber nach dem Neustart weg – installiere zuerst OrkaLinux." \
+		"Dans le système live, le pilote disparaîtrait au redémarrage – installe d'abord OrkaLinux."
+	exit 1
+fi
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+
+driver_packages() {
+	dpkg-query -W -f '${binary:Package} ${Status}\n' '*nvidia*' 'libcuda*1' libnvcuvid1 libnvoptix1 2>/dev/null |
+		awk '$NF != "not-installed" && $1 !~ /^firmware-nvidia-(graphics|tesla)/ { print $1 }'
+}
+
+remove_driver() {
+	rc=0
+	systemctl disable $SERVICES 2>/dev/null
+	gone="$(driver_packages)"
+	if [ -n "$gone" ]; then apt-get $WAIT purge -y $gone || rc=1; fi
+	rm -f "$SOURCES" "$PIN" "$OPTIONS"
+	apt-get $WAIT autoremove -y --purge || rc=1
+	dpkg-query -W -f '${Status}' firmware-nvidia-graphics 2>/dev/null | grep -q ' installed$' ||
+		apt-get $WAIT install -y firmware-nvidia-graphics || true
+	old="$(apt-cache madison libxnvctrl0 | awk 'NR == 1 { print $3 }')"
+	if [ -n "$old" ] && dpkg -s libxnvctrl0 >/dev/null 2>&1; then
+		apt-get $WAIT install -y --allow-downgrades "libxnvctrl0=$old" || true
+	fi
+	update-initramfs -u || rc=1
+	return $rc
+}
+
+need_restart() {
+	echo nvidia-driver >> /run/reboot-required.pkgs
+	echo "*** System restart required ***" > /run/reboot-required
+}
+
+if [ $job = remove ]; then
+	msg ">> Usuwam sterownik NVIDIA..." ">> Removing the NVIDIA driver..." ">> Der NVIDIA-Treiber wird entfernt..." ">> Suppression du pilote NVIDIA..."
+	remove_driver || exit 1
+	need_restart
+	echo
+	msg "Gotowe. Po restarcie komputer użyje wbudowanego sterownika." \
+		"Done. After a restart the computer uses the built-in driver." \
+		"Fertig. Nach dem Neustart nutzt der Computer den eingebauten Treiber." \
+		"Terminé. Après un redémarrage, l'ordinateur utilisera le pilote intégré."
+	exit 0
+fi
+
+[ -n "$kind" ] || kind="$(card)"
+case "$kind" in
+	new|legacy) ;;
+	old)
+		msg "NVIDIA nie robi już sterowników do tej karty. Działa na wbudowanym sterowniku i nic więcej nie trzeba." \
+			"NVIDIA no longer makes drivers for this card. It works with the built-in driver, nothing else is needed." \
+			"NVIDIA macht für diese Karte keine Treiber mehr. Sie läuft mit dem eingebauten Treiber, mehr braucht es nicht." \
+			"NVIDIA ne fait plus de pilotes pour cette carte. Elle marche avec le pilote intégré, rien d'autre à installer."
+		exit 1
+		;;
+	*)
+		msg "Nie widzę tu karty NVIDIA." "There is no NVIDIA card here." "Hier ist keine NVIDIA-Karte." "Aucune carte NVIDIA ici."
+		exit 1
+		;;
+esac
+
+give_up() {
+	echo
+	msg "Instalacja się nie udała, więc cofam zmiany. Komputer dalej działa na wbudowanym sterowniku." \
+		"The installation failed, so the changes are being undone. The computer keeps working with the built-in driver." \
+		"Die Installation ist fehlgeschlagen, die Änderungen werden rückgängig gemacht. Der Computer läuft weiter mit dem eingebauten Treiber." \
+		"L'installation a échoué, les changements sont annulés. L'ordinateur continue avec le pilote intégré."
+	tail -n 60 /var/lib/dkms/nvidia*/*/build/make.log 2>/dev/null > /var/log/orkalinux-nvidia.log
+	remove_driver >> /var/log/orkalinux-nvidia.log 2>&1
+	/usr/sbin/orkalinux-apt-update >/dev/null 2>&1
+	msg "Szczegóły są w /var/log/orkalinux-nvidia.log. Zrób zrzut tego okna i wrzuć go na Discorda OrkaLinux." \
+		"Details are in /var/log/orkalinux-nvidia.log. Take a screenshot of this window and post it on the OrkaLinux Discord." \
+		"Details stehen in /var/log/orkalinux-nvidia.log. Mach einen Screenshot von diesem Fenster und poste ihn im OrkaLinux-Discord." \
+		"Les détails sont dans /var/log/orkalinux-nvidia.log. Fais une capture de cette fenêtre et poste-la sur le Discord d'OrkaLinux."
+	exit 1
+}
+
+have="$(dpkg-query -W -f '${Version}' nvidia-driver 2>/dev/null)"
+case "$kind/$have" in
+	*/|legacy/550.*) ;;
+	legacy/*) drop=yes ;;
+	*) if [ "${have%%.*}" -lt 580 ]; then drop=yes; fi ;;
+esac
+if [ -n "${drop:-}" ]; then
+	msg ">> Usuwam poprzedni sterownik NVIDIA..." ">> Removing the previous NVIDIA driver..." ">> Der bisherige NVIDIA-Treiber wird entfernt..." ">> Suppression de l'ancien pilote NVIDIA..."
+	remove_driver
+fi
+
+if [ "$kind" = new ]; then
+	cat > "$SOURCES" <<'EOF'
+Types: deb
+URIs: https://developer.download.nvidia.com/compute/cuda/repos/debian13/x86_64/
+Suites: /
+Signed-By: /usr/share/keyrings/orkalinux-nvidia.gpg
+EOF
+	cat > "$PIN" <<'EOF'
+Package: *nvidia* libcuda* libnv* libxnvctrl0
+Pin: origin developer.download.nvidia.com
+Pin-Priority: 995
+
+Package: *
+Pin: origin developer.download.nvidia.com
+Pin-Priority: 100
+EOF
+	main=nvidia-open
+	from=developer.download.nvidia.com
+else
+	cat > "$SOURCES" <<'EOF'
+Types: deb
+URIs: http://deb.debian.org/debian
+Suites: forky
+Components: non-free
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
+	cat > "$PIN" <<'EOF'
+Package: src:nvidia-graphics-drivers
+Pin: release n=trixie-backports
+Pin-Priority: 500
+
+Package: nvidia-kernel-dkms
+Pin: version 550.163.01-*
+Pin-Priority: 500
+
+Package: *
+Pin: release n=forky
+Pin-Priority: -10
+EOF
+	main=nvidia-kernel-dkms
+	from=forky
+fi
+pkgs="$main nvidia-driver"
+
+msg ">> Pobieram listy pakietów..." ">> Updating package lists..." ">> Paketlisten werden geladen..." ">> Mise à jour des listes de paquets..."
+/usr/sbin/orkalinux-apt-update
+if ! apt-cache madison $main | grep -q "$from"; then
+	rm -f "$SOURCES" "$PIN"
+	echo
+	msg "Nie udało się pobrać listy sterowników – sprawdź połączenie z internetem." \
+		"Could not download the driver list – check your internet connection." \
+		"Die Treiberliste konnte nicht geladen werden – prüfe deine Internetverbindung." \
+		"Impossible de télécharger la liste des pilotes – vérifie ta connexion internet."
+	exit 1
+fi
+
+pkgs="$pkgs linux-image-amd64 linux-headers-amd64 firmware-misc-nonfree mokutil"
+apt-cache show "linux-headers-$(uname -r)" >/dev/null 2>&1 && pkgs="$pkgs linux-headers-$(uname -r)"
+dpkg --print-foreign-architectures | grep -qx i386 && pkgs="$pkgs nvidia-driver-libs:i386"
+
+msg ">> Instaluję sterownik NVIDIA (to potrwa kilka minut, najdłużej buduje się moduł jądra)..." \
+	">> Installing the NVIDIA driver (this takes a few minutes, building the kernel module is the longest part)..." \
+	">> Der NVIDIA-Treiber wird installiert (das dauert ein paar Minuten, am längsten der Bau des Kernelmoduls)..." \
+	">> Installation du pilote NVIDIA (quelques minutes, la compilation du module du noyau est la plus longue)..."
+apt-get $WAIT install -y $pkgs || give_up
+
+newest="$(ls -v /boot/vmlinuz-* | tail -n 1 | sed 's|.*/vmlinuz-||')"
+modinfo -k "$newest" nvidia >/dev/null 2>&1 || modinfo -k "$newest" nvidia-current >/dev/null 2>&1 || give_up
+
+cat > "$OPTIONS" <<'EOF'
+options nvidia-drm modeset=1 fbdev=1
+EOF
+systemctl enable $SERVICES 2>/dev/null
+if grep -qsw nomodeset /etc/default/grub /etc/kernel/cmdline; then
+	for f in /etc/default/grub /etc/kernel/cmdline; do
+		if [ -f "$f" ]; then sed -i 's/ nomodeset\b//g; s/\bnomodeset \?//g' "$f"; fi
+	done
+	if [ -d /boot/grub ]; then update-grub; fi
+	if [ -d /boot/efi/loader/entries ]; then
+		for k in /boot/vmlinuz-*; do
+			v="${k#/boot/vmlinuz-}"
+			kernel-install add "$v" "$k" "/boot/initrd.img-$v"
+		done
+	fi
+fi
+update-initramfs -u
+
+if [ -n "$(flatpak list --system --app --columns=application 2>/dev/null)" ]; then
+	echo
+	msg ">> Pobieram sterownik dla programów z Flathuba (np. Steam)..." \
+		">> Downloading the driver for Flathub apps (like Steam)..." \
+		">> Der Treiber für Flathub-Apps (z. B. Steam) wird geladen..." \
+		">> Téléchargement du pilote pour les applis Flathub (Steam, par exemple)..."
+	flatpak_driver "$(dpkg-query -W -f '${Version}' nvidia-driver)"
+fi
+
+if mokutil --sb-state 2>/dev/null | grep -qi enabled; then
+	key=/var/lib/dkms/mok.pub
+	if [ -f "$key" ] && ! mokutil --test-key "$key" 2>/dev/null | grep -qi "already enrolled"; then
+		echo
+		msg "Masz włączony Secure Boot – trzeba raz zatwierdzić klucz sterownika:" \
+			"Secure Boot is on – the driver's key has to be approved once:" \
+			"Secure Boot ist an – der Schlüssel des Treibers muss einmal bestätigt werden:" \
+			"Secure Boot est activé – la clé du pilote doit être approuvée une fois :"
+		msg "  1. Wymyśl jednorazowe hasło (najlepiej same cyfry, np. 12345678) i wpisz je dwa razy poniżej." \
+			"  1. Pick a one-time password (digits are best, e.g. 12345678) and type it twice below." \
+			"  1. Denk dir ein Einmalpasswort aus (am besten nur Ziffern, z. B. 12345678) und gib es unten zweimal ein." \
+			"  1. Choisis un mot de passe à usage unique (des chiffres de préférence, p. ex. 12345678) et tape-le deux fois ci-dessous."
+		msg "  2. Po restarcie pojawi się niebieski ekran \"MOK management\". Wybierz:" \
+			"  2. After the restart a blue \"MOK management\" screen appears. Choose:" \
+			"  2. Nach dem Neustart erscheint ein blauer Bildschirm \"MOK management\". Wähle:" \
+			"  2. Après le redémarrage, un écran bleu \"MOK management\" apparaît. Choisis :"
+		msg "     Enroll MOK > Continue > Yes, wpisz to samo hasło i wybierz Reboot." \
+			"     Enroll MOK > Continue > Yes, type the same password and choose Reboot." \
+			"     Enroll MOK > Continue > Yes, gib dasselbe Passwort ein und wähle Reboot." \
+			"     Enroll MOK > Continue > Yes, tape le même mot de passe et choisis Reboot."
+		msg "  Na tamtym ekranie klawiatura jest amerykańska, dlatego najlepiej hasło z samych cyfr." \
+			"  That screen uses a US keyboard layout, so digits are the safest choice." \
+			"  Dort gilt das US-Tastaturlayout, deshalb sind Ziffern am sichersten." \
+			"  Cet écran utilise un clavier américain, les chiffres sont donc le choix le plus sûr."
+		echo
+		tries=5
+		until mokutil --import "$key"; do
+			tries=$((tries - 1))
+			[ $tries -gt 0 ] || break
+			msg "Nie udało się. Hasło musi być dwa razy takie samo – spróbuj jeszcze raz." \
+				"That did not work. The password has to be the same twice – try again." \
+				"Das hat nicht geklappt. Das Passwort muss zweimal gleich sein – versuch es noch einmal." \
+				"Ça n'a pas marché. Le mot de passe doit être identique deux fois – réessaie."
+		done
+	fi
+fi
+
+need_restart
+echo
+msg "Gotowe! Uruchom komputer ponownie, żeby włączyć sterownik NVIDIA." \
+	"Done! Restart your computer to start using the NVIDIA driver." \
+	"Fertig! Starte den Computer neu, um den NVIDIA-Treiber zu nutzen." \
+	"Terminé ! Redémarre l'ordinateur pour utiliser le pilote NVIDIA."

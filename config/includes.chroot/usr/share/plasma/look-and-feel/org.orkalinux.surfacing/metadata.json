@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [ { "Name": "_inc0gnit0" } ],
+        "Description": "Loading screen: the OrkaLinux logo comes up out of the water",
+        "Description[pl]": "Ekran ładowania: logo OrkaLinux wypływa z wody",
+        "Id": "org.orkalinux.surfacing",
+        "License": "GPL-3.0-or-later",
+        "Name": "OrkaLinux Surfacing",
+        "Name[pl]": "OrkaLinux Wynurzenie",
+        "Version": "4",
+        "Website": "https://github.com/cyz-yt/OrkaLinux"
+    },
+    "X-Plasma-APIVersion": "2"
+}

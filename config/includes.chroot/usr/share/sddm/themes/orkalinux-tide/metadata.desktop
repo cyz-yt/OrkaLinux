@@ -1,0 +1,13 @@
+[SddmGreeterTheme]
+Name=OrkaLinux Tide
+Description=Wielki zegar na tapecie Tide, logowanie w pasku na dole
+Author=_inc0gnit0
+Website=https://github.com/cyz-yt/OrkaLinux
+License=GPL-3.0+
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=orkalinux-tide
+Theme-API=2.0
+QtVersion=6

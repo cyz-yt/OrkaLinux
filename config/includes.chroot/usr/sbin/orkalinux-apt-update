@@ -1,0 +1,13 @@
+#!/bin/sh
+n=0
+while [ $n -lt 300 ] && fuser -s /var/lib/apt/lists/lock 2>/dev/null; do
+	[ $n = 2 ] && case "${LANG:-}" in
+		pl*) echo "Discover sprawdza aktualizacje, czekam, aż skończy..." ;;
+		de*) echo "Discover sucht gerade nach Updates, einen Moment..." ;;
+		fr*) echo "Discover cherche des mises à jour, un instant..." ;;
+		*) echo "Discover is checking for updates, waiting for it to finish..." ;;
+	esac
+	sleep 1
+	n=$((n + 1))
+done
+exec apt-get -o DPkg::Lock::Timeout=300 update "$@"

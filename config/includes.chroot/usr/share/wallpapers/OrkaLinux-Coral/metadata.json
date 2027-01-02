@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "_inc0gnit0"
+            }
+        ],
+        "Id": "OrkaLinux-Coral",
+        "Name": "Coral OrkaLinux"
+    },
+    "KPackageStructure": "Wallpaper/Images"
+}

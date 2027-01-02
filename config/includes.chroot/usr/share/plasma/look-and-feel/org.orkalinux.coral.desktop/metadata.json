@@ -1,0 +1,21 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "_inc0gnit0"
+            }
+        ],
+        "Category": "",
+        "Description": "Dark OrkaLinux Coral: coral colours, dots on the left as window buttons",
+        "Description[pl]": "Ciemny OrkaLinux Coral: koralowe kolory, kropki po lewej jako przyciski okien",
+        "Id": "org.orkalinux.coral.desktop",
+        "License": "GPL-3.0-or-later",
+        "Name": "OrkaLinux Coral Dark",
+        "Name[pl]": "OrkaLinux Coral (ciemny)",
+        "Version": "1",
+        "Website": "https://github.com/cyz-yt/OrkaLinux"
+    },
+    "X-Plasma-APIVersion": "2",
+    "X-Plasma-MainScript": "defaults"
+}

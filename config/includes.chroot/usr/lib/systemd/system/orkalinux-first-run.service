@@ -1,0 +1,18 @@
+[Unit]
+Description=OrkaLinux first run
+ConditionPathExists=/var/lib/orkalinux/first-run
+After=plymouth-quit.service systemd-user-sessions.service dbus.socket orkalinux-firewall.service NetworkManager.service
+Before=sddm.service getty@tty1.service
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+ExecStartPre=-/usr/bin/plymouth --wait quit
+ExecStart=/usr/sbin/orkalinux-first-run
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TimeoutStartSec=infinity
